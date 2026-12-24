@@ -1,0 +1,868 @@
+# مهام تحديث التطبيق (Kotlin) — استعادة الهوية عبر الإيميل أو الجوال
+
+هذه قائمة المهام الكاملة لتحديث تطبيق Android لدعم استعادة الهوية بعد الفورمات. كل مهمة محددة بملف + كود + اختبار.
+
+---
+
+## نظرة عامة على التدفق
+
+```
+1. المستخدم يفتح شاشة "استعادة الهوية"
+2. يُدخل الإيميل أو رقم الجوال
+3. التطبيق يرسل POST /api/subscription/recover-identity
+4. الخادم يبحث → يعيد old_user_id + confirm_token
+5. التطبيق يعرض بيانات الحساب + يسأل "موافق؟"
+6. المستخدم يوافق → POST /api/subscription/recover-identity/confirm
+7. الخادم يؤكد → يعيد old_user_id + current_user_id
+8. التطبيق يُحدّث user_id المحلي إلى old_user_id
+9. التطبيق يستدعي connect/verify بالمعرّف القديم
+10. التطبيق يبدأ مزامنة جهات الاتصال
+```
+
+---
+
+## المهمة 1: إضافة Data Classes
+
+**الملف**: `network/SubscriptionApi.kt`
+
+**أضف بعد `SubscriptionApiResponse`**:
+
+```kotlin
+@JsonClass(generateAdapter = true)
+data class RecoverIdentityRequest(
+    @Json(name = "email") val email: String? = null,
+    @Json(name = "phone") val phone: String? = null,
+    @Json(name = "current_user_id") val currentUserId: String,
+    @Json(name = "android_id") val androidId: String? = null,
+    @Json(name = "install_uuid") val installUuid: String? = null,
+    @Json(name = "device_model") val deviceModel: String? = null,
+    @Json(name = "os_version") val osVersion: String? = null,
+    @Json(name = "public_ip") val publicIp: String? = null,
+    @Json(name = "local_ip") val localIp: String? = null,
+    @Json(name = "network_type") val networkType: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class RecoverIdentityResponse(
+    @Json(name = "found") val found: Boolean = false,
+    @Json(name = "message") val message: String = "",
+    @Json(name = "old_user_id") val oldUserId: String? = null,
+    @Json(name = "account_id") val accountId: String? = null,
+    @Json(name = "account_type") val accountType: String? = null,
+    @Json(name = "plan_label") val planLabel: String? = null,
+    @Json(name = "subscription_expires_at") val subscriptionExpiresAt: Long? = null,
+    @Json(name = "remaining_minutes") val remainingMinutes: Long? = null,
+    @Json(name = "device_model") val deviceModel: String? = null,
+    @Json(name = "user_fullname") val userFullname: String? = null,
+    @Json(name = "bound_email") val boundEmail: String? = null,
+    @Json(name = "bound_phone") val boundPhone: String? = null,
+    @Json(name = "restore_count") val restoreCount: Int? = null,
+    @Json(name = "confirm_token") val confirmToken: String? = null,
+    @Json(name = "confirm_expires_at") val confirmExpiresAt: Long? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class ConfirmRecoverIdentityRequest(
+    @Json(name = "confirm_token") val confirmToken: String,
+    @Json(name = "current_user_id") val currentUserId: String,
+    @Json(name = "android_id") val androidId: String? = null,
+    @Json(name = "install_uuid") val installUuid: String? = null,
+    @Json(name = "device_model") val deviceModel: String? = null,
+    @Json(name = "os_version") val osVersion: String? = null,
+    @Json(name = "public_ip") val publicIp: String? = null,
+    @Json(name = "local_ip") val localIp: String? = null,
+    @Json(name = "network_type") val networkType: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class ConfirmRecoverIdentityResponse(
+    @Json(name = "success") val success: Boolean = false,
+    @Json(name = "message") val message: String = "",
+    @Json(name = "old_user_id") val oldUserId: String? = null,
+    @Json(name = "current_user_id") val currentUserId: String? = null,
+    @Json(name = "account_id") val accountId: String? = null,
+    @Json(name = "account_status") val accountStatus: String? = null,
+    @Json(name = "subscription_expires_at") val subscriptionExpiresAt: Long? = null,
+    @Json(name = "remaining_minutes") val remainingMinutes: Long? = null,
+    @Json(name = "plan_label") val planLabel: String? = null,
+    @Json(name = "synced") val synced: Boolean = false
+)
+```
+
+**اختبار**: `./gradlew assembleDebug` — يجب أن يبني بدون أخطاء.
+
+---
+
+## المهمة 2: إضافة Service Methods
+
+**الملف**: `network/SubscriptionApi.kt`
+
+**أضف داخل `interface SubscriptionApiService`**:
+
+```kotlin
+@POST("api/subscription/recover-identity")
+suspend fun recoverIdentity(
+    @Header("Authorization") authorization: String?,
+    @Header("X-API-Key") apiKey: String?,
+    @Body request: RecoverIdentityRequest
+): Response<RecoverIdentityResponse>
+
+@POST("api/subscription/recover-identity/confirm")
+suspend fun confirmRecoverIdentity(
+    @Header("Authorization") authorization: String?,
+    @Header("X-API-Key") apiKey: String?,
+    @Body request: ConfirmRecoverIdentityRequest
+): Response<ConfirmRecoverIdentityResponse>
+```
+
+**اختبار**: `./gradlew assembleDebug` — يجب أن يبني.
+
+---
+
+## المهمة 3: إنشاء `IdentityRecoveryRepository`
+
+**الملف الجديد**: `data/repository/IdentityRecoveryRepository.kt`
+
+```kotlin
+package gamalsolutions.gamalprojects.autosavecontactscrm.data.repository
+
+import gamalsolutions.gamalprojects.autosavecontactscrm.network.*
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class IdentityRecoveryRepository @Inject constructor(
+    private val apiProvider: SubscriptionApiService
+) {
+    /**
+     * الخطوة 1: البحث عن الهوية القديمة عبر الإيميل أو الجوال.
+     */
+    suspend fun findOldIdentity(
+        email: String?,
+        phone: String?,
+        currentUserId: String,
+        androidId: String?,
+        installUuid: String?,
+        deviceModel: String?,
+        osVersion: String?,
+        publicIp: String?,
+        localIp: String?,
+        networkType: String?
+    ): Result<RecoverIdentityResponse> {
+        return try {
+            val response = apiProvider.recoverIdentity(
+                authorization = null,
+                apiKey = null,
+                request = RecoverIdentityRequest(
+                    email = email?.trim()?.lowercase()?.takeIf { it.isNotBlank() },
+                    phone = phone?.trim()?.takeIf { it.isNotBlank() },
+                    currentUserId = currentUserId,
+                    androidId = androidId,
+                    installUuid = installUuid,
+                    deviceModel = deviceModel,
+                    osVersion = osVersion,
+                    publicIp = publicIp,
+                    localIp = localIp,
+                    networkType = networkType
+                )
+            )
+            if (response.isSuccessful) {
+                Result.success(response.body() ?: RecoverIdentityResponse(found = false))
+            } else {
+                val errorBody = response.errorBody()?.string()
+                Result.failure(Exception("HTTP ${response.code()}: ${errorBody ?: "خطأ"}"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * الخطوة 2: تأكيد الاستعادة بعد موافقة المستخدم.
+     */
+    suspend fun confirmRecovery(
+        confirmToken: String,
+        currentUserId: String,
+        androidId: String?,
+        installUuid: String?,
+        deviceModel: String?,
+        osVersion: String?,
+        publicIp: String?,
+        localIp: String?,
+        networkType: String?
+    ): Result<ConfirmRecoverIdentityResponse> {
+        return try {
+            val response = apiProvider.confirmRecoverIdentity(
+                authorization = null,
+                apiKey = null,
+                request = ConfirmRecoverIdentityRequest(
+                    confirmToken = confirmToken,
+                    currentUserId = currentUserId,
+                    androidId = androidId,
+                    installUuid = installUuid,
+                    deviceModel = deviceModel,
+                    osVersion = osVersion,
+                    publicIp = publicIp,
+                    localIp = localIp,
+                    networkType = networkType
+                )
+            )
+            if (response.isSuccessful) {
+                Result.success(response.body() ?: ConfirmRecoverIdentityResponse(success = false))
+            } else {
+                val errorBody = response.errorBody()?.string()
+                Result.failure(Exception("HTTP ${response.code()}: ${errorBody ?: "خطأ"}"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+}
+```
+
+**ملاحظة**: إذا لم تكن تستخدم Hilt/Dagger، استبدل `@Inject constructor` بـ `constructor` عادي.
+
+**اختبار**: `./gradlew assembleDebug` — يجب أن يبني.
+
+---
+
+## المهمة 4: إضافة دالة لحفظ/قراءة `user_id` المحلي
+
+**الملف**: `managers/UserIdentityManager.kt` (موجود لديك)
+
+**أضف هذه الدوال**:
+
+```kotlin
+/**
+ * يحفظ user_id محليًا (بعد الاستعادة).
+ * يُستخدم في SharedPreferences منفصلة عن install_uuid.
+ */
+fun saveUserIdentity(context: Context, userId: String) {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    prefs.edit().putString("recovered_user_id", userId).apply()
+}
+
+/**
+ * يقرأ user_id المحفوظ (بعد الاستعادة).
+ * إن لم يوجد، يعيد getStableUserId() الافتراضي.
+ */
+fun getActiveUserId(context: Context): String {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    val recovered = prefs.getString("recovered_user_id", null)
+    return if (!recovered.isNullOrBlank()) recovered else getStableUserId(context)
+}
+
+/**
+ * يمسح user_id المحفوظ (لإعادة التعيين).
+ */
+fun clearRecoveredUserId(context: Context) {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    prefs.edit().remove("recovered_user_id").apply()
+}
+```
+
+**⚠️ مهم**: بعد الاستعادة، **كل** استدعاءات `getStableUserId(context)` في التطبيق يجب أن تستبدل بـ `getActiveUserId(context)`. ابحث في المشروع:
+```
+grep -r "getStableUserId" app/src/main/java/
+```
+واستبدل كل استخدام في `ConnectRequest`/`ActivateRequest`/`VerifyRequest`/`UsageRequest` بـ `getActiveUserId`.
+
+**اختبار**: افتح التطبيق → `getActiveUserId()` يعيد `getStableUserId()` (لأن `recovered_user_id` غير موجود بعد).
+
+---
+
+## المهمة 5: إنشاء `IdentityRecoveryViewModel`
+
+**الملف الجديد**: `ui/recovery/IdentityRecoveryViewModel.kt`
+
+```kotlin
+package gamalsolutions.gamalprojects.autosavecontactscrm.ui.recovery
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import gamalsolutions.gamalprojects.autosavecontactscrm.data.repository.IdentityRecoveryRepository
+import gamalsolutions.gamalprojects.autosavecontactscrm.managers.UserIdentityManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+sealed class RecoveryState {
+    object Idle : RecoveryState()
+    object Loading : RecoveryState()
+    data class Found(val data: RecoverIdentityResponse) : RecoveryState()
+    data class NotFound(val message: String) : RecoveryState()
+    object Confirming : RecoveryState()
+    data class Success(val response: ConfirmRecoverIdentityResponse) : RecoveryState()
+    data class Error(val message: String) : RecoveryState()
+}
+
+@HiltViewModel
+class IdentityRecoveryViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val repo: IdentityRecoveryRepository,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow<RecoveryState>(RecoveryState.Idle)
+    val state: StateFlow<RecoveryState> = _state.asStateFlow()
+
+    /**
+     * الخطوة 1: البحث عن الهوية القديمة.
+     */
+    fun searchOldIdentity(email: String?, phone: String?) {
+        viewModelScope.launch {
+            _state.value = RecoveryState.Loading
+
+            val currentUserId = UserIdentityManager.getActiveUserId(context)
+            val androidId = UserIdentityManager.getAndroidId(context)
+            val installUuid = UserIdentityManager.getOrCreateInstallUuid(context)
+            val deviceModel = UserIdentityManager.getDeviceModel()
+            val osVersion = UserIdentityManager.getOsVersion()
+            val networkType = UserIdentityManager.getNetworkType(context)
+            val localIp = UserIdentityManager.getLocalIpAddress()
+
+            repo.findOldIdentity(
+                email = email,
+                phone = phone,
+                currentUserId = currentUserId,
+                androidId = androidId,
+                installUuid = installUuid,
+                deviceModel = deviceModel,
+                osVersion = osVersion,
+                publicIp = null,  // يُرسل لاحقًا إن أردت
+                localIp = localIp,
+                networkType = networkType
+            ).onSuccess { response ->
+                if (response.found) {
+                    _state.value = RecoveryState.Found(response)
+                } else {
+                    _state.value = RecoveryState.NotFound(response.message)
+                }
+            }.onFailure { error ->
+                _state.value = RecoveryState.Error(error.message ?: "فشل الاتصال بالخادم")
+            }
+        }
+    }
+
+    /**
+     * الخطوة 2: المستخدم وافق → تأكيد الاستعادة.
+     */
+    fun confirmRecovery(foundData: RecoverIdentityResponse) {
+        viewModelScope.launch {
+            val token = foundData.confirmToken ?: run {
+                _state.value = RecoveryState.Error("رمز التحقق مفقود — أعد البحث")
+                return@launch
+            }
+            val currentUserId = UserIdentityManager.getActiveUserId(context)
+            val androidId = UserIdentityManager.getAndroidId(context)
+            val installUuid = UserIdentityManager.getOrCreateInstallUuid(context)
+            val deviceModel = UserIdentityManager.getDeviceModel()
+            val osVersion = UserIdentityManager.getOsVersion()
+            val networkType = UserIdentityManager.getNetworkType(context)
+            val localIp = UserIdentityManager.getLocalIpAddress()
+
+            _state.value = RecoveryState.Confirming
+
+            repo.confirmRecovery(
+                confirmToken = token,
+                currentUserId = currentUserId,
+                androidId = androidId,
+                installUuid = installUuid,
+                deviceModel = deviceModel,
+                osVersion = osVersion,
+                publicIp = null,
+                localIp = localIp,
+                networkType = networkType
+            ).onSuccess { response ->
+                if (response.success) {
+                    // ✅ تحديث user_id المحلي بالمعرف القديم
+                    response.oldUserId?.let { oldId ->
+                        UserIdentityManager.saveUserIdentity(context, oldId)
+                    }
+                    _state.value = RecoveryState.Success(response)
+                } else {
+                    _state.value = RecoveryState.Error(response.message)
+                }
+            }.onFailure { error ->
+                _state.value = RecoveryState.Error(error.message ?: "فشل التأكيد")
+            }
+        }
+    }
+
+    /**
+     * إعادة تعيين الحالة (عند إغلاق الشاشة).
+     */
+    fun reset() {
+        _state.value = RecoveryState.Idle
+    }
+}
+```
+
+**اختبار**: `./gradlew assembleDebug` — يجب أن يبني.
+
+---
+
+## المهمة 6: إنشاء شاشة UI `IdentityRecoveryScreen`
+
+**الملف الجديد**: `ui/recovery/IdentityRecoveryScreen.kt`
+
+```kotlin
+package gamalsolutions.gamalprojects.autosavecontactscrm.ui.recovery
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun IdentityRecoveryScreen(
+    viewModel: IdentityRecoveryViewModel = hiltViewModel(),
+    onSuccess: (String) -> Unit,
+    onSkip: () -> Unit = {}
+) {
+    val state by viewModel.state.collectAsState()
+    var email by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var showConfirmDialog by remember { mutableStateOf(false) }
+    var foundData by remember { mutableStateOf<RecoverIdentityResponse?>(null) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("استعادة الهوية") },
+                navigationIcon = {
+                    IconButton(onClick = onSkip) {
+                        Icon(Icons.Default.Close, contentDescription = "إلغاء")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                "استعادة الهوية بعد الفورمات",
+                style = MaterialTheme.typography.h5,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "أدخل إيميلك أو رقم جوالك لاستعادة حسابك القديم ومزامنة بياناتك.",
+                style = MaterialTheme.typography.body2,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it },
+                label = { Text("📧 البريد الإلكتروني") },
+                placeholder = { Text("user@example.com") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = phone.isBlank() && state !is RecoveryState.Loading
+            )
+
+            OutlinedTextField(
+                value = phone,
+                onValueChange = { phone = it },
+                label = { Text("📱 رقم الجوال") },
+                placeholder = { Text("+9677XXXXXXXX") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = email.isBlank() && state !is RecoveryState.Loading
+            )
+
+            Button(
+                onClick = {
+                    viewModel.searchOldIdentity(
+                        email = email.trim().takeIf { it.isNotBlank() },
+                        phone = phone.trim().takeIf { it.isNotBlank() }
+                    )
+                },
+                enabled = (email.isNotBlank() || phone.isNotBlank()) && state !is RecoveryState.Loading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("🔍 بحث عن حسابي")
+            }
+
+            when (val s = state) {
+                is RecoveryState.Loading -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.width(12.dp))
+                        Text("جارٍ البحث...")
+                    }
+                }
+                is RecoveryState.NotFound -> {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "❌ ${s.message}",
+                            modifier = Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+                is RecoveryState.Found -> {
+                    foundData = s.data
+                    showConfirmDialog = true
+                }
+                is RecoveryState.Confirming -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.width(12.dp))
+                        Text("جارٍ استعادة الحساب...")
+                    }
+                }
+                is RecoveryState.Success -> {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("✅ ${s.response.message}", fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            Text("🆔 معرفك القديم: ${s.response.oldUserId ?: "—"}")
+                            Text("📅 ينتهي: ${formatDate(s.response.subscriptionExpiresAt)}")
+                            Text("⏳ المتبقي: ${s.response.remainingMinutes ?: 0} دقيقة")
+                        }
+                    }
+                    LaunchedEffect(Unit) {
+                        s.response.oldUserId?.let { onSuccess(it) }
+                    }
+                }
+                is RecoveryState.Error -> {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "❌ ${s.message}",
+                            modifier = Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+                RecoveryState.Idle -> {}
+            }
+        }
+    }
+
+    // نافذة التأكيد
+    if (showConfirmDialog && foundData != null) {
+        val data = foundData!!
+        AlertDialog(
+            onDismissRequest = {
+                showConfirmDialog = false
+                viewModel.reset()
+            },
+            title = { Text("تأكيد الاستعادة") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("تم العثور على حسابك:")
+                    HorizontalDivider()
+                    Text("📧 ${data.boundEmail ?: data.accountId ?: "—"}")
+                    Text("📱 ${data.boundPhone ?: "—"}")
+                    Text("👤 ${data.userFullname ?: "—"}")
+                    Text("📦 ${data.planLabel ?: "—"}")
+                    Text("📅 ينتهي: ${formatDate(data.subscriptionExpiresAt)}")
+                    Text("⏳ المتبقي: ${data.remainingMinutes ?: 0} دقيقة")
+                    Text("🔁 عدد الاستعادات: ${data.restoreCount ?: 0}")
+                    HorizontalDivider()
+                    Text(
+                        "هل توافق على استعادة الهوية القديمة ومزامنة بياناتك على هذا الجهاز؟",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showConfirmDialog = false
+                    viewModel.confirmRecovery(data)
+                }) {
+                    Text("✅ موافق")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = {
+                    showConfirmDialog = false
+                    viewModel.reset()
+                }) {
+                    Text("❌ إلغاء")
+                }
+            }
+        )
+    }
+}
+
+private fun formatDate(epochMs: Long?): String {
+    if (epochMs == null) return "—"
+    return try {
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(epochMs))
+    } catch (e: Exception) {
+        "—"
+    }
+}
+```
+
+**ملاحظة**: `Icons.Default.Close` يحتاج `implementation("androidx.compose.material:material-icons-extended")` أو استخدم `Icons.Default.ArrowBack`.
+
+**اختبار**: `./gradlew assembleDebug` — يجب أن يبني.
+
+---
+
+## المهمة 7: إضافة زر "استعادة الهوية" في شاشة الإعدادات أو البداية
+
+**الملف**: حيث تريد إضافة الزر (مثلًا `MainActivity.kt` أو `SettingsScreen.kt`)
+
+**أضف**:
+
+```kotlin
+Button(
+    onClick = {
+        // انتقل إلى شاشة الاستعادة
+        navController.navigate("identity_recovery")
+    }
+) {
+    Icon(Icons.Default.Restore, contentDescription = null)
+    Spacer(Modifier.width(8.dp))
+    Text("استعادة الهوية بعد الفورمات")
+}
+```
+
+**وأضف في Navigation Graph**:
+
+```kotlin
+composable("identity_recovery") {
+    IdentityRecoveryScreen(
+        onSuccess = { oldUserId ->
+            // ✅ تم تحديث user_id → أعد الاتصال بالخادم
+            Toast.makeText(context, "تم استعادة هويتك: $oldUserId", Toast.LENGTH_LONG).show()
+            // استدعي connect أو verify بالمعرف الجديد
+            // (سيتم تلقائيًا عند إعادة التشغيل أو يمكن استدعاؤه يدويًا)
+            navController.popBackStack()
+        },
+        onSkip = { navController.popBackStack() }
+    )
+}
+```
+
+---
+
+## المهمة 8: تحديث استدعاءات `getStableUserId` لتستخدم `getActiveUserId`
+
+**ابحث في المشروع كله**:
+```bash
+grep -rn "getStableUserId" app/src/main/java/
+```
+
+**في كل مكان تجد فيه**:
+```kotlin
+val userId = UserIdentityManager.getStableUserId(context)
+```
+
+**استبدله بـ**:
+```kotlin
+val userId = UserIdentityManager.getActiveUserId(context)
+```
+
+**خاصة في**:
+- `SubscriptionManager.kt` — عند إرسال `ConnectRequest`/`ActivateRequest`/`VerifyRequest`/`UsageRequest`.
+- `MainActivity.kt` / `SplashActivity.kt` — عند بدء التطبيق.
+
+**اختبار**: بعد الاستعادة، التطبيق يستخدم `old_user_id` تلقائيًا.
+
+---
+
+## المهمة 9: مزامنة البيانات بعد الاستعادة
+
+**الملف**: `managers/ContactsSyncManager.kt` (أو ما يماثله)
+
+**بعد نجاح الاستعادة، أضف استدعاء**:
+
+```kotlin
+// في IdentityRecoveryScreen → onSuccess:
+viewModelScope.launch {
+    // 1) تحديث user_id المحلي (تم بالفعل في ViewModel)
+    // 2) إعادة الاتصال بالخادم (connect)
+    val userId = UserIdentityManager.getActiveUserId(context)
+    val api = SubscriptionApiService.create(serverUrl) ?: return@launch
+    val response = api.connectAndSyncUser(
+        authorization = null,
+        apiKey = null,
+        request = SubscriptionConnectRequest(
+            userId = userId,
+            androidId = UserIdentityManager.getAndroidId(context),
+            installUuid = UserIdentityManager.getOrCreateInstallUuid(context),
+            publicIp = ...,
+            localIp = UserIdentityManager.getLocalIpAddress(),
+            locationInfo = ...,
+            deviceModel = UserIdentityManager.getDeviceModel(),
+            osVersion = UserIdentityManager.getOsVersion(),
+            networkType = UserIdentityManager.getNetworkType(context),
+            planType = "SUBSCRIBED",
+            activeCode = ...,
+            appVersion = ...,
+        )
+    )
+    // 3) مزامنة جهات الاتصال
+    if (response.isSuccessful && response.body()?.valid == true) {
+        // استدعي ContactsSyncManager.syncAll(...)
+    }
+}
+```
+
+**ملاحظة**: `connect` في الخادم يعيد الآن `valid: true` + كل الحقول (بعد التحديث الأخير)، لذا التطبيق يستلم الاشتراك كاملًا.
+
+**اختبار**: بعد الاستعادة، جهات الاتصال تُرفع → `POST /api/clients/sync` → 200.
+
+---
+
+## المهمة 10: اختبار شامل
+
+### أ) اختبار الخادم (curl)
+
+```bash
+# 1) البحث
+curl -X POST https://<your-app>.onrender.com/api/subscription/recover-identity \
+  -H "X-API-Key: $MOBILE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@example.com",
+    "current_user_id": "USR-NEW123456",
+    "android_id": "9774d56d682e549c",
+    "device_model": "Samsung",
+    "os_version": "Android 13"
+  }'
+
+# 2) التأكيد
+curl -X POST https://<your-app>.onrender.com/api/subscription/recover-identity/confirm \
+  -H "X-API-Key: $MOBILE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "confirm_token": "<token from step 1>",
+    "current_user_id": "USR-NEW123456",
+    "android_id": "9774d56d682e549c"
+  }'
+```
+
+### ب) اختبار التطبيق
+
+1. افتح التطبيق → شاشة "استعادة الهوية".
+2. أدخل إيميلًا مربوطًا → اضغط "بحث".
+3. يجب أن تظهر نافذة تأكيد ببيانات الحساب.
+4. اضغط "موافق" → يجب أن تظهر "تم استعادة هويتك".
+5. أغلق التطبيق وأعد فتحه → يجب أن يعمل بالمعرف القديم.
+6. تحقق من جهات الاتصال → يجب أن تُزامن.
+
+### ج) اختبار الحالات الحدية
+
+- **إيميل غير موجود**: `found=False` → "لم يتم العثور على حساب".
+- **إيميل بدون معرف قديم**: "الحساب موجود لكن لا يوجد معرف قديم".
+- **توكن منتهي**: "انتهت صلاحية الرمز — أعد المحاولة".
+- **توكن مستخدم مسبقًا**: "رمز التحقق غير صالح" (لأنه حُذف بعد الاستخدام).
+- **إلغاء المستخدم**: لا تغيير → التطبيق يبقى بالمعرف الجديد.
+
+---
+
+## ملخص المهام
+
+| # | المهمة | الملف | الأولوية |
+|---|---|---|---|
+| 1 | Data Classes | `network/SubscriptionApi.kt` | 🔴 حرجة |
+| 2 | Service Methods | `network/SubscriptionApi.kt` | 🔴 حرجة |
+| 3 | Repository | `data/repository/IdentityRecoveryRepository.kt` | 🔴 حرجة |
+| 4 | دوال `saveUserIdentity`/`getActiveUserId` | `managers/UserIdentityManager.kt` | 🔴 حرجة |
+| 5 | ViewModel | `ui/recovery/IdentityRecoveryViewModel.kt` | 🔴 حرجة |
+| 6 | شاشة UI | `ui/recovery/IdentityRecoveryScreen.kt` | 🔴 حرجة |
+| 7 | زر "استعادة الهوية" + Navigation | `MainActivity.kt` / `SettingsScreen.kt` | 🟠 مهمة |
+| 8 | استبدال `getStableUserId` بـ `getActiveUserId` | كل الملفات | 🔴 حرجة |
+| 9 | مزامنة بعد الاستعادة | `managers/ContactsSyncManager.kt` | 🟠 مهمة |
+| 10 | اختبار شامل | — | 🔴 حرجة |
+
+---
+
+## اختبار سريع بعد كل مهمة
+
+```bash
+# بعد كل مهمة:
+./gradlew assembleDebug
+
+# بعد المهمة 8 (استبدال getStableUserId):
+grep -rn "getStableUserId" app/src/main/java/ | wc -l
+# يجب أن يكون 0 (أو فقط في UserIdentityManager نفسه)
+```
+
+---
+
+## ملاحظات مهمة
+
+### أ) إذا كنت لا تستخدم Hilt
+- احذف `@HiltViewModel` و`@Inject constructor`.
+- أنشئ `IdentityRecoveryViewModel` يدويًا في `IdentityRecoveryScreen`:
+  ```kotlin
+  val context = LocalContext.current
+  val repo = IdentityRecoveryRepository(SubscriptionApiService.create(serverUrl)!!)
+  val viewModel = remember { IdentityRecoveryViewModel(context, repo) }
+  ```
+
+### ب) إذا كنت لا تستخدم Jetpack Compose
+- استبدل `IdentityRecoveryScreen` بـ `Activity` + `XML layout`.
+- الـ ViewModel يبقى كما هو (يعمل مع أي UI).
+
+### ج) `getActiveUserId` — منطق مهم
+- عند أول تشغيل: `recovered_user_id` غير موجود → يُعيد `getStableUserId()` (المعرف الجديد).
+- بعد الاستعادة: `recovered_user_id` = `USR-OLD` → يُعيد `USR-OLD`.
+- عند إعادة الفورمات مرة أخرى: `recovered_user_id` يُمحى → يُعيد `getStableUserId()` الجديد → استعادة مرة أخرى.
+
+### د) `bound_user_id` مقابل `current_user_id`
+- `bound_user_id` = المعرف الأصلي (ثابت لا يتغير).
+- `current_user_id` = المعرف الحالي للجهاز (يتغير عند الاستعادة).
+- التطبيق يرسل `current_user_id` (المعرف الجديد) عند البحث، ثم يُحدّث `user_id` المحلي إلى `old_user_id` بعد التأكيد.
+
+### هـ) الأمان
+- `confirm_token` صالح 5 دقائق فقط.
+- يُحذف بعد الاستخدام (لمنع إعادة الاستخدام).
+- **للأمان الأفضل**: أضف OTP على الإيميل/الجوال قبل إصدار `confirm_token`.
+
+---
+
+هل تريد أن أرسل لك:
+1. **الملف الكامل `SubscriptionApi.kt`** بعد إضافة الـ data classes + service methods؟
+2. **الملف الكامل `UserIdentityManager.kt`** بعد إضافة الدوال الجديدة؟
+3. **ملف `IdentityRecoveryRepository.kt` + `IdentityRecoveryViewModel.kt` + `IdentityRecoveryScreen.kt`** كاملة؟
