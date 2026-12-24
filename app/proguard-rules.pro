@@ -68,5 +68,5 @@
 # أبقِ نماذج البيانات (data classes) الخاصة بالشبكة
 # عدّل اسم الحزمة حسب مشروعك
 # ============================================================
--keep class gamalsolutions.gamalprojects.autosavecontactscrm.network.** { *; }
--keep class gamalsolutions.gamalprojects.autosavecontactscrm.database.** { *; }
+-keep class gamalprojects.autosavecontactscrm.akramalahmadi.network.** { *; }
+-keep class gamalprojects.autosavecontactscrm.akramalahmadi.database.** { *; }

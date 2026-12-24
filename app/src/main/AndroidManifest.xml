@@ -61,7 +61,7 @@
 
         <!-- Foreground Monitoring Service -->
         <service
-            android:name=".services.AutoSaveForegroundService"
+            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.services.AutoSaveForegroundService"
             android:enabled="true"
             android:exported="false"
             android:icon="@mipmap/ic_launcher"
@@ -75,7 +75,7 @@
 
         <!-- Notification Listener Service for WhatsApp & WhatsApp Business -->
         <service
-            android:name=".services.NotificationListenerServiceImpl"
+            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.services.NotificationListenerServiceImpl"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
             android:label="مراقبة إشعارات واتساب والأعمال (AutoSave)"
@@ -88,7 +88,7 @@
 
         <!-- Accessibility Service crawler support -->
         <service
-            android:name=".services.ContactAccessibilityService"
+            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.services.ContactAccessibilityService"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
@@ -104,14 +104,14 @@
 
         <!-- Silent hourly subscription plan refresh job -->
         <service
-            android:name=".services.SubscriptionRefreshJobService"
+            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.services.SubscriptionRefreshJobService"
             android:enabled="true"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Receivers -->
         <receiver
-            android:name=".receivers.BootReceiver"
+            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.receivers.BootReceiver"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
@@ -124,18 +124,18 @@
         </receiver>
 
         <receiver
-            android:name=".receivers.ServiceRestartReceiver"
+            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.receivers.ServiceRestartReceiver"
             android:enabled="true"
             android:exported="false"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round">
             <intent-filter>
-                <action android:name="gamalsolutions.gamalprojects.autosavecontactscrm.ACTION_RESTART_MONITORING" />
+                <action android:name="gamalprojects.autosavecontactscrm.akramalahmadi.ACTION_RESTART_MONITORING" />
             </intent-filter>
         </receiver>
 
         <receiver
-            android:name=".receivers.CallReceiver"
+            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.receivers.CallReceiver"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
@@ -147,7 +147,7 @@
         </receiver>
 
         <receiver
-            android:name=".receivers.SmsReceiver"
+            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.receivers.SmsReceiver"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"

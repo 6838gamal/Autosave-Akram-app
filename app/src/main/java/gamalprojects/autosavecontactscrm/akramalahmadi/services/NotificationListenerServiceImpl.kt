@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.services
+package gamalprojects.autosavecontactscrm.akramalahmadi.services
 
 import android.app.Notification
 import android.os.Build
@@ -7,13 +7,13 @@ import android.os.Parcelable
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.AppDatabase
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.ContactsManager
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.ExistingContactsNamingMode
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.PhoneNumberUtils
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.WhatsAppMonitoringConfig
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.ContactsRepository
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.AppDatabase
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.ContactsManager
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.ExistingContactsNamingMode
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.PhoneNumberUtils
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.WhatsAppMonitoringConfig
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.ContactsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

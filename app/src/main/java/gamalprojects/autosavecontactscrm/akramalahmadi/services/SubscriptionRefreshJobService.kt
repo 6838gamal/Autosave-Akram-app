@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.services
+package gamalprojects.autosavecontactscrm.akramalahmadi.services
 
 import android.app.job.JobInfo
 import android.app.job.JobParameters
@@ -9,10 +9,10 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.AppDatabase
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.DbConnectionStatus
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.SubscriptionRepository
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.AppDatabase
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.DbConnectionStatus
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.SubscriptionRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

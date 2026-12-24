@@ -1,29 +1,29 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.presentation
+package gamalprojects.autosavecontactscrm.akramalahmadi.presentation
 
 import android.app.Application
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.AppDatabase
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.Contact
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.LogEntry
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.SettingEntity
-import gamalsolutions.gamalprojects.autosavecontactscrm.export.ExportFormat
-import gamalsolutions.gamalprojects.autosavecontactscrm.export.ExportManager
-import gamalsolutions.gamalprojects.autosavecontactscrm.export.ShareChannel
-import gamalsolutions.gamalprojects.autosavecontactscrm.export.ShareOutcome
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.ContactsManager
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.ExistingContactsNamingMode
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.PermissionManager
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.SavedContactsRenameScope
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.WhatsAppMonitoringConfig
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.ContactsRepository
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.DeleteSelectedContactsResult
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.PurgeContactsResult
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.RenameMismatchedResult
-import gamalsolutions.gamalprojects.autosavecontactscrm.services.AutoSaveForegroundService
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.AppDatabase
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.Contact
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.LogEntry
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.SettingEntity
+import gamalprojects.autosavecontactscrm.akramalahmadi.export.ExportFormat
+import gamalprojects.autosavecontactscrm.akramalahmadi.export.ExportManager
+import gamalprojects.autosavecontactscrm.akramalahmadi.export.ShareChannel
+import gamalprojects.autosavecontactscrm.akramalahmadi.export.ShareOutcome
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.ContactsManager
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.ExistingContactsNamingMode
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.PermissionManager
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.SavedContactsRenameScope
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.WhatsAppMonitoringConfig
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.ContactsRepository
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.DeleteSelectedContactsResult
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.PurgeContactsResult
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.RenameMismatchedResult
+import gamalprojects.autosavecontactscrm.akramalahmadi.services.AutoSaveForegroundService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -124,10 +124,10 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
     val isDarkMode: StateFlow<Boolean> = _isDarkMode.asStateFlow()
 
     // Language state (Defaults to device language until user explicitly overrides)
-    private val _isFollowingDeviceLanguage = MutableStateFlow(!AppPreferences.hasLanguagePreference(application))
+    private val _isFollowingDeviceLanguage = MutableStateFlow(false)
     val isFollowingDeviceLanguage: StateFlow<Boolean> = _isFollowingDeviceLanguage.asStateFlow()
 
-    private val _appLanguage = MutableStateFlow(AppLanguage.fromCode(AppPreferences.getLanguageCode(application)))
+    private val _appLanguage = MutableStateFlow(AppLanguage.ARABIC)
     val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
 
     // Customizable fixed contact name prefix ("عميل", "عميل جديد", "Client", etc.)
@@ -204,15 +204,9 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
                 AppPreferences.setDarkMode(application, dark)
             }
 
-            val langSetting = db.settingDao().getSetting("app_language")
-            if (langSetting != null && langSetting.value != "system" && !AppPreferences.hasLanguagePreference(application)) {
-                val lang = AppLanguage.fromCode(langSetting.value)
-                _isFollowingDeviceLanguage.value = false
-                _appLanguage.value = lang
-                AppPreferences.setLanguageCode(application, lang.code)
-            } else {
-                syncDeviceLanguageIfFollowing()
-            }
+            _isFollowingDeviceLanguage.value = false
+            _appLanguage.value = AppLanguage.ARABIC
+            AppPreferences.setLanguageCode(application, AppLanguage.ARABIC.code)
 
             val prefixSetting = db.settingDao().getSetting("contact_name_prefix")
             if (prefixSetting != null && !AppPreferences.hasContactPrefixPreference(application)) {
@@ -386,42 +380,28 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleLanguage() {
-        val next = if (_appLanguage.value == AppLanguage.ARABIC) AppLanguage.ENGLISH else AppLanguage.ARABIC
-        setLanguage(next)
+        setLanguage(AppLanguage.ARABIC)
     }
 
     fun setLanguage(language: AppLanguage) {
         _isFollowingDeviceLanguage.value = false
-        _appLanguage.value = language
-        AppPreferences.setLanguageCode(getApplication(), language.code)
+        _appLanguage.value = AppLanguage.ARABIC
+        AppPreferences.setLanguageCode(getApplication(), AppLanguage.ARABIC.code)
         if (!AppPreferences.hasContactPrefixPreference(getApplication())) {
             _contactNamePrefix.value = AppPreferences.getContactNamePrefix(getApplication())
         }
         viewModelScope.launch {
-            db.settingDao().insertSetting(SettingEntity("app_language", language.code))
+            db.settingDao().insertSetting(SettingEntity("app_language", AppLanguage.ARABIC.code))
         }
     }
 
     fun useDeviceLanguage() {
-        val resolvedCode = AppPreferences.clearLanguagePreference(getApplication())
-        _isFollowingDeviceLanguage.value = true
-        _appLanguage.value = AppLanguage.fromCode(resolvedCode)
-        if (!AppPreferences.hasContactPrefixPreference(getApplication())) {
-            _contactNamePrefix.value = AppPreferences.getContactNamePrefix(getApplication())
-        }
-        viewModelScope.launch {
-            db.settingDao().insertSetting(SettingEntity("app_language", "system"))
-        }
+        setLanguage(AppLanguage.ARABIC)
     }
 
     fun syncDeviceLanguageIfFollowing() {
-        if (!AppPreferences.hasLanguagePreference(getApplication())) {
-            _isFollowingDeviceLanguage.value = true
-            _appLanguage.value = AppLanguage.fromCode(AppPreferences.getLanguageCode(getApplication()))
-            if (!AppPreferences.hasContactPrefixPreference(getApplication())) {
-                _contactNamePrefix.value = AppPreferences.getContactNamePrefix(getApplication())
-            }
-        }
+        _isFollowingDeviceLanguage.value = false
+        _appLanguage.value = AppLanguage.ARABIC
     }
 
     fun updateContactNamePrefix(rawPrefix: String): String {
@@ -773,20 +753,20 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
 
     fun importFromGoogleContacts(onResult: (Int) -> Unit) {
         viewModelScope.launch {
-            val subscriptionRepo = gamalsolutions.gamalprojects.autosavecontactscrm.repositories.SubscriptionRepository(db)
+            val subscriptionRepo = gamalprojects.autosavecontactscrm.akramalahmadi.repositories.SubscriptionRepository(db)
             val account = _gmailAccount.value
-            val imported = gamalsolutions.gamalprojects.autosavecontactscrm.managers.ContactsManager.importFromGoogleContacts(getApplication(), if (account.isBlank()) null else account)
+            val imported = gamalprojects.autosavecontactscrm.akramalahmadi.managers.ContactsManager.importFromGoogleContacts(getApplication(), if (account.isBlank()) null else account)
             var count = 0
             ContactsRepository.saveMutex.withLock {
                 for ((name, phone) in imported) {
                     if (!subscriptionRepo.canSaveNewContact()) {
                         break
                     }
-                    val normalized = gamalsolutions.gamalprojects.autosavecontactscrm.managers.PhoneNumberUtils.normalize(phone)
+                    val normalized = gamalprojects.autosavecontactscrm.akramalahmadi.managers.PhoneNumberUtils.normalize(phone)
                     if (normalized.length < 7) continue
                     val existing = db.contactDao().getContactByPhone(normalized)
                         ?: db.contactDao().getAllContactsSync().firstOrNull {
-                            gamalsolutions.gamalprojects.autosavecontactscrm.managers.PhoneNumberUtils.areNumbersEqual(it.phone, phone)
+                            gamalprojects.autosavecontactscrm.akramalahmadi.managers.PhoneNumberUtils.areNumbersEqual(it.phone, phone)
                         }
                     if (existing == null) {
                         val nextId = db.settingDao().getSetting("next_customer_id")?.value?.toIntOrNull() ?: 1
@@ -816,7 +796,7 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
 
                         val alreadyLogged = db.logEntryDao().getAllLogsSync().any { entry ->
                             entry.status == "تم الاستيراد" &&
-                                gamalsolutions.gamalprojects.autosavecontactscrm.managers.PhoneNumberUtils.areNumbersEqual(entry.phone, phone)
+                                gamalprojects.autosavecontactscrm.akramalahmadi.managers.PhoneNumberUtils.areNumbersEqual(entry.phone, phone)
                         }
                         if (!alreadyLogged) {
                             db.logEntryDao().insertLog(
@@ -841,7 +821,7 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
 
     fun exportToGoogleContacts(onResult: (Int) -> Unit) {
         viewModelScope.launch {
-            val subscriptionRepo = gamalsolutions.gamalprojects.autosavecontactscrm.repositories.SubscriptionRepository(db)
+            val subscriptionRepo = gamalprojects.autosavecontactscrm.akramalahmadi.repositories.SubscriptionRepository(db)
             val account = _gmailAccount.value
             if (account.isBlank()) {
                 onResult(-1)
@@ -851,7 +831,7 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
             val list = contacts.value
             list.forEach { contact ->
                 if (!contact.isSyncedToPhone) {
-                    val success = gamalsolutions.gamalprojects.autosavecontactscrm.managers.ContactsManager.saveToGoogleContacts(
+                    val success = gamalprojects.autosavecontactscrm.akramalahmadi.managers.ContactsManager.saveToGoogleContacts(
                         getApplication(),
                         contact.name,
                         contact.originalPhone,
@@ -863,7 +843,7 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
                         subscriptionRepo.syncSingleClientToDatabase(getApplication(), updatedContact, isDeleted = false)
                         val alreadyLogged = db.logEntryDao().getAllLogsSync().any { entry ->
                             entry.status == "تصدير ناجح" &&
-                                gamalsolutions.gamalprojects.autosavecontactscrm.managers.PhoneNumberUtils.areNumbersEqual(entry.phone, contact.originalPhone)
+                                gamalprojects.autosavecontactscrm.akramalahmadi.managers.PhoneNumberUtils.areNumbersEqual(entry.phone, contact.originalPhone)
                         }
                         if (!alreadyLogged) {
                             db.logEntryDao().insertLog(

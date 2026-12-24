@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">حفظ الأرقام تلقائيا | الأحمدي</string>
+    <string name="app_name">الأحمدي</string>
     <string name="brand_logo_desc">شعار التطبيق</string>
     
     <!-- Screen Titles -->
@@ -41,9 +41,6 @@
     <string name="setting_theme">مظهر التطبيق</string>
     <string name="setting_theme_dark">الوضع الداكن</string>
     <string name="setting_theme_light">الوضع الفاتح</string>
-    <string name="setting_developer">المطور</string>
-    <string name="setting_developer_desc">م. جمال المقاطري - متخصص تطوير تطبيقات Native Android</string>
-    <string name="setting_contact_dev">تواصل مع المطور</string>
     <string name="setting_privacy">سياسة الخصوصية</string>
     <string name="setting_feedback">إرسال ملاحظات واقتراحات</string>
     <string name="setting_version">إصدار التطبيق</string>

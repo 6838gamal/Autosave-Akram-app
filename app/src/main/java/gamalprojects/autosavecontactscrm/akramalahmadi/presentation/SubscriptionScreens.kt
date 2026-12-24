@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
-package gamalsolutions.gamalprojects.autosavecontactscrm.presentation
+package gamalprojects.autosavecontactscrm.akramalahmadi.presentation
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -48,11 +48,11 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.ActiveSubscriptionInfo
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.DbConnectionStatus
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.FreeAccessState
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.SubscriptionPlanTier
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.SubscriptionRepository
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.ActiveSubscriptionInfo
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.DbConnectionStatus
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.FreeAccessState
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.SubscriptionPlanTier
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.SubscriptionRepository
 
 internal fun localizedPlanTitle(info: ActiveSubscriptionInfo, language: AppLanguage): String {
     val customLabel = info.label.trim()
@@ -112,7 +112,7 @@ fun SubscriptionGateScreen(
         !it.isExpired(nowMillis) && !it.isQuotaReached()
     }
     val needsAccountBinding = currentProfile == null ||
-        currentProfile?.accountType == gamalsolutions.gamalprojects.autosavecontactscrm.managers.SubscriptionConstants.ACCOUNT_TYPE_PENDING ||
+        currentProfile?.accountType == gamalprojects.autosavecontactscrm.akramalahmadi.managers.SubscriptionConstants.ACCOUNT_TYPE_PENDING ||
         currentProfile?.accountId.isNullOrBlank()
 
     var codeInput by remember { mutableStateOf("") }
@@ -330,7 +330,7 @@ fun SubscriptionGateScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Prominent Direct Contact Highlight Banner (+967774440982) above fold
+            // Prominent Direct Contact Highlight Banner (+967 772 920 748) above fold
             Surface(
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(16.dp),
@@ -554,16 +554,16 @@ fun SubscriptionGateScreen(
                                             val remainingMins = currentProfile?.subscriptionExpiresAt?.let {
                                                 ((it - System.currentTimeMillis()) / 60_000L).coerceAtLeast(0L)
                                             } ?: currentProfile?.remainingMinutes ?: 0L
-                                            val waPayload = gamalsolutions.gamalprojects.autosavecontactscrm.managers.SubscriptionConstants.buildWhatsAppMessage(
+                                            val waPayload = gamalprojects.autosavecontactscrm.akramalahmadi.managers.SubscriptionConstants.buildWhatsAppMessage(
                                                 accountId = currentProfile?.accountId ?: snapshot.userId,
-                                                accountType = currentProfile?.accountType ?: gamalsolutions.gamalprojects.autosavecontactscrm.managers.SubscriptionConstants.ACCOUNT_TYPE_PENDING,
+                                                accountType = currentProfile?.accountType ?: gamalprojects.autosavecontactscrm.akramalahmadi.managers.SubscriptionConstants.ACCOUNT_TYPE_PENDING,
                                                 oldUserId = currentProfile?.userId ?: snapshot.userId,
                                                 newUserId = snapshot.userId,
                                                 deviceModel = snapshot.deviceModel,
                                                 requestedAtMillis = currentProfile?.restoreRequestedAt ?: System.currentTimeMillis(),
                                                 remainingMinutes = remainingMins
                                             )
-                                            gamalsolutions.gamalprojects.autosavecontactscrm.managers.SubscriptionConstants.openWhatsApp(
+                                            gamalprojects.autosavecontactscrm.akramalahmadi.managers.SubscriptionConstants.openWhatsApp(
                                                 context = context,
                                                 message = waPayload
                                             )
@@ -970,7 +970,7 @@ fun SubscriptionGateScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Admin Support & Contact Card (+967774440982)
+            // Admin Support & Contact Card (+967 772 920 748)
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
@@ -1098,147 +1098,6 @@ fun SubscriptionGateScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(tr("اتصال هاتفي", "Phone Call"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Text(
-                        text = tr("التواصل المباشر مع المطور (قابل للنسخ والتحويل):", "Direct Developer Contact (Copyable & Portable):"),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                            .testTag("gate_developer_contact_box")
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Email,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Box(modifier = Modifier.weight(1f)) {
-                                    SelectionContainer {
-                                        Text(
-                                            text = DeveloperContactInfo.EMAIL,
-                                            fontSize = 12.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.SemiBold,
-                                            style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
-                                            modifier = Modifier.testTag("gate_developer_email_text")
-                                        )
-                                    }
-                                }
-                                IconButton(
-                                    onClick = {
-                                        DeveloperContactInfo.copyValue(
-                                            context = context,
-                                            label = trText(appLanguage, "البريد الإلكتروني", "Email"),
-                                            value = DeveloperContactInfo.EMAIL,
-                                            language = appLanguage
-                                        )
-                                    },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.ContentCopy,
-                                        contentDescription = tr("نسخ البريد", "Copy email"),
-                                        tint = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        DeveloperContactInfo.openEmailClient(context, appLanguage)
-                                    },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                        contentDescription = tr("إرسال بريد", "Send email"),
-                                        tint = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                }
-                            }
-
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Chat,
-                                    contentDescription = null,
-                                    tint = Color(0xFF10B981),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Box(modifier = Modifier.weight(1f)) {
-                                    SelectionContainer {
-                                        Text(
-                                            text = DeveloperContactInfo.WHATSAPP_USERNAME,
-                                            fontSize = 13.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF10B981),
-                                            style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
-                                            modifier = Modifier.testTag("gate_developer_whatsapp_text")
-                                        )
-                                    }
-                                }
-                                IconButton(
-                                    onClick = {
-                                        DeveloperContactInfo.copyValue(
-                                            context = context,
-                                            label = trText(appLanguage, "مستخدم الواتساب", "WhatsApp Username"),
-                                            value = DeveloperContactInfo.WHATSAPP_USERNAME,
-                                            language = appLanguage
-                                        )
-                                    },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.ContentCopy,
-                                        contentDescription = tr("نسخ مستخدم الواتساب", "Copy WhatsApp username"),
-                                        tint = Color(0xFF10B981),
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        DeveloperContactInfo.openWhatsAppHandle(context, appLanguage)
-                                    },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                        contentDescription = tr("فتح واتساب", "Open WhatsApp"),
-                                        tint = Color(0xFF10B981),
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                }
-                            }
                         }
                     }
                 }

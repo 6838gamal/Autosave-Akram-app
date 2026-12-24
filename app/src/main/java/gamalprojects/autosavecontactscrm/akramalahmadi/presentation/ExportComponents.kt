@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
-package gamalsolutions.gamalprojects.autosavecontactscrm.presentation
+package gamalprojects.autosavecontactscrm.akramalahmadi.presentation
 
 import android.content.Context
 import android.widget.Toast
@@ -76,12 +76,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import gamalsolutions.gamalprojects.autosavecontactscrm.R
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.Contact
-import gamalsolutions.gamalprojects.autosavecontactscrm.export.ExportFormat
-import gamalsolutions.gamalprojects.autosavecontactscrm.export.ExportManager
-import gamalsolutions.gamalprojects.autosavecontactscrm.export.ShareChannel
-import gamalsolutions.gamalprojects.autosavecontactscrm.export.ShareOutcome
+import gamalprojects.autosavecontactscrm.akramalahmadi.R
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.Contact
+import gamalprojects.autosavecontactscrm.akramalahmadi.export.ExportFormat
+import gamalprojects.autosavecontactscrm.akramalahmadi.export.ExportManager
+import gamalprojects.autosavecontactscrm.akramalahmadi.export.ShareChannel
+import gamalprojects.autosavecontactscrm.akramalahmadi.export.ShareOutcome
 
 @Composable
 fun ExportScreen(viewModel: CrmViewModel) {

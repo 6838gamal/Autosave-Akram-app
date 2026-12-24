@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
-package gamalsolutions.gamalprojects.autosavecontactscrm.ui.recovery
+package gamalprojects.autosavecontactscrm.akramalahmadi.ui.recovery
 
 import android.content.ClipboardManager
 import android.content.Context
@@ -74,7 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import gamalsolutions.gamalprojects.autosavecontactscrm.presentation.tr
+import gamalprojects.autosavecontactscrm.akramalahmadi.presentation.tr
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

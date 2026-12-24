@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.managers
+package gamalprojects.autosavecontactscrm.akramalahmadi.managers
 
 import android.content.ContentProviderOperation
 import android.content.Context
@@ -7,7 +7,7 @@ import android.provider.ContactsContract
 import android.util.Log
 import androidx.core.content.ContextCompat
 
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.Contact
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.Contact
 
 data class NativePhoneContact(
     val rawContactId: Long,

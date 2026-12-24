@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.managers
+package gamalprojects.autosavecontactscrm.akramalahmadi.managers
 
 import android.content.Context
 import android.os.Build
@@ -89,42 +89,20 @@ object AppPreferences {
         prefs(context).edit().putBoolean(KEY_DARK_MODE, isDark).apply()
     }
 
-    fun getDeviceDefaultLanguageCode(context: Context? = null): String {
-        val locale = if (context != null) {
-            val config = context.resources.configuration
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                if (!config.locales.isEmpty) config.locales[0] else Locale.getDefault()
-            } else {
-                @Suppress("DEPRECATION")
-                config.locale ?: Locale.getDefault()
-            }
-        } else {
-            Locale.getDefault()
-        }
-        return if (locale.language.equals(LANG_AR, ignoreCase = true)) LANG_AR else LANG_EN
-    }
+    fun getDeviceDefaultLanguageCode(context: Context? = null): String = LANG_AR
 
-    fun hasLanguagePreference(context: Context): Boolean =
-        prefs(context).contains(KEY_LANGUAGE)
+    fun hasLanguagePreference(context: Context): Boolean = true
 
-    fun getLanguageCode(context: Context): String {
-        val p = prefs(context)
-        if (!p.contains(KEY_LANGUAGE)) {
-            return getDeviceDefaultLanguageCode(context)
-        }
-        val code = p.getString(KEY_LANGUAGE, null) ?: return getDeviceDefaultLanguageCode(context)
-        return if (code == LANG_EN) LANG_EN else LANG_AR
-    }
+    fun getLanguageCode(context: Context): String = LANG_AR
 
     fun setLanguageCode(context: Context, code: String): String {
-        val normalized = if (code == LANG_EN) LANG_EN else LANG_AR
-        prefs(context).edit().putString(KEY_LANGUAGE, normalized).apply()
-        return normalized
+        prefs(context).edit().putString(KEY_LANGUAGE, LANG_AR).apply()
+        return LANG_AR
     }
 
     fun clearLanguagePreference(context: Context): String {
-        prefs(context).edit().remove(KEY_LANGUAGE).apply()
-        return getDeviceDefaultLanguageCode(context)
+        prefs(context).edit().putString(KEY_LANGUAGE, LANG_AR).apply()
+        return LANG_AR
     }
 
     fun hasContactPrefixPreference(context: Context): Boolean =

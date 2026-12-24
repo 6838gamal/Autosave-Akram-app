@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.managers
+package gamalprojects.autosavecontactscrm.akramalahmadi.managers
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -24,8 +24,8 @@ data class CountryCallingCode(
 
 object SubscriptionConstants {
     // Support WhatsApp number in international digits format (no leading +)
-    const val SUPPORT_WHATSAPP_PHONE = "967774440982"
-    const val SUPPORT_WHATSAPP_DISPLAY = "+967774440982"
+    const val SUPPORT_WHATSAPP_PHONE = "967772920748"
+    const val SUPPORT_WHATSAPP_DISPLAY = "+967 772 920 748"
 
     const val ACCOUNT_TYPE_EMAIL = "email"
     const val ACCOUNT_TYPE_PHONE = "phone"

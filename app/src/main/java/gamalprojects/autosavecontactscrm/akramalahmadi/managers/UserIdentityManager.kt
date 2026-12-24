@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.managers
+package gamalprojects.autosavecontactscrm.akramalahmadi.managers
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -6,9 +6,9 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.provider.Settings
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.AppDatabase
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.UserDeviceProfileEntity
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.UserNetworkEventEntity
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.AppDatabase
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.UserDeviceProfileEntity
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.UserNetworkEventEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -384,7 +384,7 @@ object UserIdentityManager {
                 if (lastAudit == null || abs(nowMillis - lastAudit.timestamp) >= SubscriptionConstants.NETWORK_EVENT_RATE_LIMIT_MS) {
                     val profile = db.userDeviceProfileDao().findByCurrentOrOriginalUserId(snapshot.userId)
                     auditDao.insertLog(
-                        gamalsolutions.gamalprojects.autosavecontactscrm.database.SubscriptionAuditLogEntity(
+                        gamalprojects.autosavecontactscrm.akramalahmadi.database.SubscriptionAuditLogEntity(
                             codeEntered = profile?.activeCode.orEmpty(),
                             userId = snapshot.userId,
                             ipAddress = snapshot.publicIp,

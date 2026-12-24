@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.export
+package gamalprojects.autosavecontactscrm.akramalahmadi.export
 
 import android.app.Activity
 import android.content.ClipData
@@ -8,7 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.content.FileProvider
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.Contact
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.Contact
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream

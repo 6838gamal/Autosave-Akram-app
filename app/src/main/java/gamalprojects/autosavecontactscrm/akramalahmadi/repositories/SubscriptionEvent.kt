@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.repositories
+package gamalprojects.autosavecontactscrm.akramalahmadi.repositories
 
 import org.json.JSONObject
 

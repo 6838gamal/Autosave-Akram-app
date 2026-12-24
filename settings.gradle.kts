@@ -20,6 +20,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Gamal Tech Solutions"
+rootProject.name = "Al-Ahmadi"
 
 include(":app")

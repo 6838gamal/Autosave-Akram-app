@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
-package gamalsolutions.gamalprojects.autosavecontactscrm.presentation
+package gamalprojects.autosavecontactscrm.akramalahmadi.presentation
 
 import android.content.ClipboardManager
 import android.content.Context
@@ -43,12 +43,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.SubscriptionAuditLogEntity
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.SubscriptionConstants
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.ReactivationResult
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.RestoreAccountResult
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.StorageCheckState
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.StorageIntegrityReport
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.SubscriptionAuditLogEntity
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.SubscriptionConstants
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.ReactivationResult
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.RestoreAccountResult
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.StorageCheckState
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.StorageIntegrityReport
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

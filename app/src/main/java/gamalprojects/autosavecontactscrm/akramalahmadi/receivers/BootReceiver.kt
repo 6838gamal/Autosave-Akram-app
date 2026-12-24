@@ -1,11 +1,11 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.receivers
+package gamalprojects.autosavecontactscrm.akramalahmadi.receivers
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import gamalsolutions.gamalprojects.autosavecontactscrm.services.AutoSaveForegroundService
-import gamalsolutions.gamalprojects.autosavecontactscrm.services.SubscriptionRefreshJobService
+import gamalprojects.autosavecontactscrm.akramalahmadi.services.AutoSaveForegroundService
+import gamalprojects.autosavecontactscrm.akramalahmadi.services.SubscriptionRefreshJobService
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

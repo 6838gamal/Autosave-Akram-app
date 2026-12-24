@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.managers
+package gamalprojects.autosavecontactscrm.akramalahmadi.managers
 
 import android.content.ComponentName
 import android.content.Context
@@ -9,8 +9,8 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
-import gamalsolutions.gamalprojects.autosavecontactscrm.services.ContactAccessibilityService
-import gamalsolutions.gamalprojects.autosavecontactscrm.services.NotificationListenerServiceImpl
+import gamalprojects.autosavecontactscrm.akramalahmadi.services.ContactAccessibilityService
+import gamalprojects.autosavecontactscrm.akramalahmadi.services.NotificationListenerServiceImpl
 
 object PermissionManager {
 

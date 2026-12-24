@@ -1,10 +1,10 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.presentation
+package gamalprojects.autosavecontactscrm.akramalahmadi.presentation
 
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
 
 enum class AppLanguage(
     val code: String,
@@ -26,39 +26,18 @@ enum class AppLanguage(
     );
 
     companion object {
-        fun fromCode(code: String?): AppLanguage =
-            if (code == AppPreferences.LANG_EN) ENGLISH else ARABIC
+        fun fromCode(code: String?): AppLanguage = ARABIC
 
-        fun systemDefault(context: Context? = null): AppLanguage =
-            fromCode(AppPreferences.getDeviceDefaultLanguageCode(context))
+        fun systemDefault(context: Context? = null): AppLanguage = ARABIC
     }
 }
 
-val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.systemDefault() }
+val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.ARABIC }
 
 @Composable
 @ReadOnlyComposable
-fun tr(ar: String, en: String): String {
-    return if (LocalAppLanguage.current == AppLanguage.ARABIC) ar else en
-}
+fun tr(ar: String, en: String): String = ar
 
-fun trText(language: AppLanguage, ar: String, en: String): String {
-    return if (language == AppLanguage.ARABIC) ar else en
-}
+fun trText(language: AppLanguage, ar: String, en: String): String = ar
 
-fun displaySourceLabel(sourceKey: String, language: AppLanguage): String {
-    if (language == AppLanguage.ARABIC) return sourceKey
-    return when (sourceKey) {
-        "الكل" -> "All"
-        "واتساب" -> "WhatsApp"
-        "واتساب الأعمال" -> "WhatsApp Business"
-        "مكالمة" -> "Call"
-        "مكالمة واردة" -> "Incoming Call"
-        "مكالمة صادرة" -> "Outgoing Call"
-        "رسالة SMS" -> "SMS"
-        "تعديل يدوي" -> "Manual Edit"
-        "حذف يدوي" -> "Manual Delete"
-        "خدمة إمكانية الوصول" -> "Accessibility"
-        else -> sourceKey
-    }
-}
+fun displaySourceLabel(sourceKey: String, language: AppLanguage): String = sourceKey

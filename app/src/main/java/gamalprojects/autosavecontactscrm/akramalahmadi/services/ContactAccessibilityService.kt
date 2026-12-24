@@ -1,13 +1,13 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.services
+package gamalprojects.autosavecontactscrm.akramalahmadi.services
 
 import android.accessibilityservice.AccessibilityService
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.AppDatabase
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.PhoneNumberUtils
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.WhatsAppMonitoringConfig
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.ContactsRepository
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.AppDatabase
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.PhoneNumberUtils
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.WhatsAppMonitoringConfig
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.ContactsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

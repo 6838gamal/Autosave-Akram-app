@@ -1,14 +1,14 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.repositories
+package gamalprojects.autosavecontactscrm.akramalahmadi.repositories
 
 import android.content.Context
 import android.util.Log
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.*
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.ContactsManager
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.ExistingContactsNamingMode
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.NativeContactsGateway
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.PhoneNumberUtils
-import gamalsolutions.gamalprojects.autosavecontactscrm.notifications.NotificationHelper
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.*
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.ContactsManager
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.ExistingContactsNamingMode
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.NativeContactsGateway
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.PhoneNumberUtils
+import gamalprojects.autosavecontactscrm.akramalahmadi.notifications.NotificationHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex

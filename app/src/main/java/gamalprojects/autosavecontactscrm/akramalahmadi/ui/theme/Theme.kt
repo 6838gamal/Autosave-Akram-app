@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.ui.theme
+package gamalprojects.autosavecontactscrm.akramalahmadi.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme

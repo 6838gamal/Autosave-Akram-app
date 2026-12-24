@@ -1,32 +1,32 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.repositories
+package gamalprojects.autosavecontactscrm.akramalahmadi.repositories
 
 import android.content.Context
-import gamalsolutions.gamalprojects.autosavecontactscrm.BuildConfig
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.AppDatabase
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.Contact
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.SettingEntity
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.SubscriptionAuditLogEntity
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.SubscriptionCodeEntity
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.UserDeviceProfileEntity
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.ClockTamperingGuard
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.SecureRecoveryStore
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.SubscriptionConstants
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.SystemTimeProvider
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.TimeProvider
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.UserIdentityManager
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.UserNetworkSnapshot
-import gamalsolutions.gamalprojects.autosavecontactscrm.network.ClientSyncBatchRequest
-import gamalsolutions.gamalprojects.autosavecontactscrm.network.ClientSyncItem
-import gamalsolutions.gamalprojects.autosavecontactscrm.network.FlexibleLongAdapterFactory
-import gamalsolutions.gamalprojects.autosavecontactscrm.network.SubscriptionActivateRequest
-import gamalsolutions.gamalprojects.autosavecontactscrm.network.SubscriptionApiResponse
-import gamalsolutions.gamalprojects.autosavecontactscrm.network.SubscriptionApiService
-import gamalsolutions.gamalprojects.autosavecontactscrm.network.SubscriptionConnectRequest
-import gamalsolutions.gamalprojects.autosavecontactscrm.network.SubscriptionReviewRequest
-import gamalsolutions.gamalprojects.autosavecontactscrm.network.SubscriptionUsageRequest
-import gamalsolutions.gamalprojects.autosavecontactscrm.network.SubscriptionVerifyRequest
-import gamalsolutions.gamalprojects.autosavecontactscrm.notifications.NotificationHelper
+import gamalprojects.autosavecontactscrm.akramalahmadi.BuildConfig
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.AppDatabase
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.Contact
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.SettingEntity
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.SubscriptionAuditLogEntity
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.SubscriptionCodeEntity
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.UserDeviceProfileEntity
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.ClockTamperingGuard
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.SecureRecoveryStore
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.SubscriptionConstants
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.SystemTimeProvider
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.TimeProvider
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.UserIdentityManager
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.UserNetworkSnapshot
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.ClientSyncBatchRequest
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.ClientSyncItem
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.FlexibleLongAdapterFactory
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.SubscriptionActivateRequest
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.SubscriptionApiResponse
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.SubscriptionApiService
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.SubscriptionConnectRequest
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.SubscriptionReviewRequest
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.SubscriptionUsageRequest
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.SubscriptionVerifyRequest
+import gamalprojects.autosavecontactscrm.akramalahmadi.notifications.NotificationHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -687,7 +687,7 @@ class SubscriptionRepository(
         body: SubscriptionApiResponse?,
         rawErrorBody: String?,
         httpCode: Int?,
-        enteredAccount: gamalsolutions.gamalprojects.autosavecontactscrm.managers.NormalizedAccountIdentity?
+        enteredAccount: gamalprojects.autosavecontactscrm.akramalahmadi.managers.NormalizedAccountIdentity?
     ): String? {
         val parsedError = SubscriptionApiResponse.parseErrorPayload(rawErrorBody)
         val combinedBody = body ?: parsedError
@@ -1494,10 +1494,10 @@ class SubscriptionRepository(
                     SettingEntity(KEY_PENDING_TELEMETRY_SYNC, if (updateConfirmed) "0" else "1")
                 )
                 if (updateConfirmed) {
-                    gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences
+                    gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
                         .setLastSubscriptionPlanRefreshAt(context, timeProvider.wallClock())
                 }
-                if (gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences
+                if (gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
                         .isCloudContactsSyncEnabled(context)
                 ) {
                     syncAllClientsToDatabase(context)
@@ -1558,7 +1558,7 @@ class SubscriptionRepository(
         activeCodeKey: String?,
         cachedCode: SubscriptionCodeEntity?,
         explicitlyLocked: Boolean,
-        explicitAccount: gamalsolutions.gamalprojects.autosavecontactscrm.managers.NormalizedAccountIdentity? = null,
+        explicitAccount: gamalprojects.autosavecontactscrm.akramalahmadi.managers.NormalizedAccountIdentity? = null,
         allowRegenerateUserId: Boolean = true
     ): SessionVerifyOutcome {
         val cachedUsedQuota = cachedCode?.usedContacts ?: 0
@@ -2441,7 +2441,7 @@ class SubscriptionRepository(
             existingProfile.accountType != SubscriptionConstants.ACCOUNT_TYPE_PENDING &&
             !existingProfile.accountId.isNullOrBlank()
         ) {
-            gamalsolutions.gamalprojects.autosavecontactscrm.managers.NormalizedAccountIdentity(
+            gamalprojects.autosavecontactscrm.akramalahmadi.managers.NormalizedAccountIdentity(
                 accountId = existingProfile.accountId,
                 accountType = existingProfile.accountType
             )
@@ -2940,7 +2940,7 @@ class SubscriptionRepository(
                         SettingEntity(KEY_PENDING_TELEMETRY_SYNC, if (syncConfirmed) "0" else "1")
                     )
                     if (syncConfirmed) {
-                        gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences
+                        gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
                             .setLastSubscriptionPlanRefreshAt(context, now)
                     }
 
@@ -4728,7 +4728,7 @@ class SubscriptionRepository(
         localUsed: Int,
         existingExpiresAt: Long? = null,
         currentUserId: String? = null,
-        enteredAccount: gamalsolutions.gamalprojects.autosavecontactscrm.managers.NormalizedAccountIdentity? = null
+        enteredAccount: gamalprojects.autosavecontactscrm.akramalahmadi.managers.NormalizedAccountIdentity? = null
     ): String? {
         if (body == null) return MSG_CONTACT_OWNER_OFFLINE
         if (body.isAccountExplicitlyMissingInDb()) {
@@ -4796,7 +4796,7 @@ class SubscriptionRepository(
 
         // Never upload contact data or consume internet unless the user explicitly granted permission
         if (!forceUserAuthorized &&
-            !gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences.isCloudContactsSyncEnabled(context)
+            !gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences.isCloudContactsSyncEnabled(context)
         ) {
             return@withContext false
         }
@@ -4854,7 +4854,7 @@ class SubscriptionRepository(
     ): Boolean = withContext(Dispatchers.IO) {
         // Strictly opt-in: never upload full contact list unless the user enabled sync or triggered manually with permission
         if (!forceUserAuthorized &&
-            !gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences.isCloudContactsSyncEnabled(context)
+            !gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences.isCloudContactsSyncEnabled(context)
         ) {
             return@withContext false
         }
@@ -5542,7 +5542,7 @@ class SubscriptionRepository(
     private fun mergeAuthoritativeAccountIdentity(
         explicitAccountId: String?,
         explicitAccountType: String?,
-        serverIdentity: gamalsolutions.gamalprojects.autosavecontactscrm.managers.NormalizedAccountIdentity?,
+        serverIdentity: gamalprojects.autosavecontactscrm.akramalahmadi.managers.NormalizedAccountIdentity?,
         existingCodeAccountId: String?,
         existingProfile: UserDeviceProfileEntity?,
         snapshotUserId: String
@@ -5580,7 +5580,7 @@ class SubscriptionRepository(
                 val matchesLocalBoth = when (serverIdentity.accountType) {
                     SubscriptionConstants.ACCOUNT_TYPE_EMAIL -> serverIdentity.accountId.equals(localEmail, ignoreCase = true)
                     SubscriptionConstants.ACCOUNT_TYPE_PHONE ->
-                        gamalsolutions.gamalprojects.autosavecontactscrm.managers.PhoneNumberUtils.areNumbersEqual(localPhone, serverIdentity.accountId)
+                        gamalprojects.autosavecontactscrm.akramalahmadi.managers.PhoneNumberUtils.areNumbersEqual(localPhone, serverIdentity.accountId)
                     else -> false
                 }
                 if (matchesLocalBoth) {
@@ -6141,7 +6141,7 @@ class SubscriptionRepository(
             (syncedAccountFromServer ||
                 combinedRemote?.isServerConfirmingEnteredAccount(effectiveLocalBoundAccount, effectiveLocalAccountType) == true ||
                 (remoteEmailOrPhone != null && (remoteEmailOrPhone.equals(effectiveLocalBoundAccount, ignoreCase = true) ||
-                    gamalsolutions.gamalprojects.autosavecontactscrm.managers.PhoneNumberUtils.areNumbersEqual(effectiveLocalBoundAccount, remoteEmailOrPhone))))
+                    gamalprojects.autosavecontactscrm.akramalahmadi.managers.PhoneNumberUtils.areNumbersEqual(effectiveLocalBoundAccount, remoteEmailOrPhone))))
 
         items.add(
             StorageIntegrityItem(

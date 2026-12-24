@@ -1,8 +1,8 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.network
+package gamalprojects.autosavecontactscrm.akramalahmadi.network
 
 import android.os.Build
 import com.squareup.moshi.Json
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.SubscriptionConstants
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.SubscriptionConstants
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.JsonClass
 import com.squareup.moshi.JsonReader
@@ -1122,7 +1122,7 @@ data class SubscriptionApiResponse(
         secretHash,
         secretHashCamel
     ).firstNotNullOfOrNull {
-        gamalsolutions.gamalprojects.autosavecontactscrm.managers.SubscriptionConstants.sanitizeRecoverySecretHash(it)
+        gamalprojects.autosavecontactscrm.akramalahmadi.managers.SubscriptionConstants.sanitizeRecoverySecretHash(it)
     }
 
     fun resolvedEmail(): String? = listOfNotNull(
@@ -1159,7 +1159,7 @@ data class SubscriptionApiResponse(
     ).map { it.trim() }
         .firstOrNull { it.any(Char::isDigit) }
 
-    fun resolveServerAccountIdentity(): gamalsolutions.gamalprojects.autosavecontactscrm.managers.NormalizedAccountIdentity? {
+    fun resolveServerAccountIdentity(): gamalprojects.autosavecontactscrm.akramalahmadi.managers.NormalizedAccountIdentity? {
         val srvEmail = resolvedEmail()
         val srvPhone = resolvedPhone()
         val srvRawAcct = resolvedAccountId()
@@ -1171,7 +1171,7 @@ data class SubscriptionApiResponse(
             srvRawAcct != null -> srvRawAcct
             else -> return null
         }
-        return gamalsolutions.gamalprojects.autosavecontactscrm.managers.SubscriptionConstants
+        return gamalprojects.autosavecontactscrm.akramalahmadi.managers.SubscriptionConstants
             .parseAndNormalizeAccount(rawCombined)
     }
 
@@ -1358,7 +1358,7 @@ data class SubscriptionApiResponse(
             return true
         }
         if (enteredPhone != null && effectiveSrvPhone != null &&
-            !gamalsolutions.gamalprojects.autosavecontactscrm.managers.PhoneNumberUtils.areNumbersEqual(enteredPhone, effectiveSrvPhone)
+            !gamalprojects.autosavecontactscrm.akramalahmadi.managers.PhoneNumberUtils.areNumbersEqual(enteredPhone, effectiveSrvPhone)
         ) {
             return true
         }
@@ -1484,7 +1484,7 @@ data class SubscriptionApiResponse(
 
         val emailConfirmed = enteredEmail != null && effectiveSrvEmail != null && enteredEmail == effectiveSrvEmail
         val phoneConfirmed = enteredPhone != null && effectiveSrvPhone != null &&
-            gamalsolutions.gamalprojects.autosavecontactscrm.managers.PhoneNumberUtils.areNumbersEqual(enteredPhone, effectiveSrvPhone)
+            gamalprojects.autosavecontactscrm.akramalahmadi.managers.PhoneNumberUtils.areNumbersEqual(enteredPhone, effectiveSrvPhone)
 
         return when (enteredAccountType) {
             "both" -> emailConfirmed && phoneConfirmed

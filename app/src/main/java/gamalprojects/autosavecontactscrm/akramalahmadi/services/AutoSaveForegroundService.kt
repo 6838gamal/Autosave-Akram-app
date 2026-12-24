@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.services
+package gamalprojects.autosavecontactscrm.akramalahmadi.services
 
 import android.app.AlarmManager
 import android.app.NotificationManager
@@ -11,10 +11,10 @@ import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.AppDatabase
-import gamalsolutions.gamalprojects.autosavecontactscrm.notifications.NotificationHelper
-import gamalsolutions.gamalprojects.autosavecontactscrm.receivers.ServiceRestartReceiver
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.ContactsRepository
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.AppDatabase
+import gamalprojects.autosavecontactscrm.akramalahmadi.notifications.NotificationHelper
+import gamalprojects.autosavecontactscrm.akramalahmadi.receivers.ServiceRestartReceiver
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.ContactsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -135,8 +135,8 @@ class AutoSaveForegroundService : Service() {
     }
 
     companion object {
-        const val ACTION_STOP_SERVICE = "gamalsolutions.gamalprojects.autosavecontactscrm.services.ACTION_STOP_SERVICE"
-        const val ACTION_RESTART_MONITORING = "gamalsolutions.gamalprojects.autosavecontactscrm.ACTION_RESTART_MONITORING"
+        const val ACTION_STOP_SERVICE = "gamalprojects.autosavecontactscrm.akramalahmadi.services.ACTION_STOP_SERVICE"
+        const val ACTION_RESTART_MONITORING = "gamalprojects.autosavecontactscrm.akramalahmadi.ACTION_RESTART_MONITORING"
         private const val PREFS_NAME = "service_monitoring_prefs"
         private const val KEY_MONITORING_ENABLED = "monitoring_enabled"
         private const val RESTART_REQUEST_CODE = 9042

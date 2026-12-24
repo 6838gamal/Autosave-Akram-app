@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.database
+package gamalprojects.autosavecontactscrm.akramalahmadi.database
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity

@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.presentation
+package gamalprojects.autosavecontactscrm.akramalahmadi.presentation
 
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -26,10 +26,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.Contact
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.DeleteSelectedContactsResult
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.PurgeContactsResult
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.Contact
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.DeleteSelectedContactsResult
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.PurgeContactsResult
 
 @Composable
 fun DeleteSelectedContactsDialog(

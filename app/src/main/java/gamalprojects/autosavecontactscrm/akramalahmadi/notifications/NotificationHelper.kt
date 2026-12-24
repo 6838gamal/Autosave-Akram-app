@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.notifications
+package gamalprojects.autosavecontactscrm.akramalahmadi.notifications
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -10,9 +10,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import gamalsolutions.gamalprojects.autosavecontactscrm.MainActivity
-import gamalsolutions.gamalprojects.autosavecontactscrm.R
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences
+import gamalprojects.autosavecontactscrm.akramalahmadi.MainActivity
+import gamalprojects.autosavecontactscrm.akramalahmadi.R
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
 
 object NotificationHelper {
 

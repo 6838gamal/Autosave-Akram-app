@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
-package gamalsolutions.gamalprojects.autosavecontactscrm.presentation
+package gamalprojects.autosavecontactscrm.akramalahmadi.presentation
 
 import androidx.compose.material3.ExperimentalMaterial3Api
 import android.app.Activity
@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -36,6 +37,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -52,18 +54,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import gamalsolutions.gamalprojects.autosavecontactscrm.BuildConfig
-import gamalsolutions.gamalprojects.autosavecontactscrm.R
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.Contact
-import gamalsolutions.gamalprojects.autosavecontactscrm.database.LogEntry
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.AppPreferences
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.ExistingContactsNamingMode
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.PermissionManager
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.SavedContactsRenameScope
-import gamalsolutions.gamalprojects.autosavecontactscrm.managers.WhatsAppMonitoringConfig
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.RenameMismatchedResult
-import gamalsolutions.gamalprojects.autosavecontactscrm.repositories.RenameMismatchedStatus
-import gamalsolutions.gamalprojects.autosavecontactscrm.ui.recovery.IdentityRecoveryScreen
+import gamalprojects.autosavecontactscrm.akramalahmadi.BuildConfig
+import gamalprojects.autosavecontactscrm.akramalahmadi.R
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.Contact
+import gamalprojects.autosavecontactscrm.akramalahmadi.database.LogEntry
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.ExistingContactsNamingMode
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.PermissionManager
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.SavedContactsRenameScope
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.WhatsAppMonitoringConfig
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.RenameMismatchedResult
+import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.RenameMismatchedStatus
+import gamalprojects.autosavecontactscrm.akramalahmadi.ui.recovery.IdentityRecoveryScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -354,7 +356,7 @@ fun SplashScreen(onFinished: () -> Unit) {
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = tr("جمال للحلول التقنية", "Gamal Tech Solutions"),
+                text = tr("الأحمدي", "Al-Ahmadi"),
                 fontSize = 25.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -471,7 +473,7 @@ fun AppNavigationDrawer(
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = tr("جمال للحلول التقنية", "Gamal Tech Solutions"),
+                            text = tr("الأحمدي", "Al-Ahmadi"),
                             color = Color.White,
                             fontSize = 19.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -697,17 +699,6 @@ fun AppNavigationDrawer(
                     },
                     actions = {
                         IconButton(
-                            onClick = { viewModel.toggleLanguage() },
-                            modifier = Modifier.testTag("topbar_language_button")
-                        ) {
-                            Text(
-                                text = if (appLanguage == AppLanguage.ARABIC) "EN" else "ع",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                        }
-                        IconButton(
                             onClick = { viewModel.navigateTo(Screen.SUBSCRIPTION_GATE) },
                             modifier = Modifier.testTag("topbar_activate_subscription_button")
                         ) {
@@ -867,7 +858,7 @@ fun DashboardScreen(
                 )
             }
         }
-        if (dbStatus !is gamalsolutions.gamalprojects.autosavecontactscrm.repositories.DbConnectionStatus.Checking) {
+        if (dbStatus !is gamalprojects.autosavecontactscrm.akramalahmadi.repositories.DbConnectionStatus.Checking) {
             item {
                 ServerConnectionBadgeCard(
                     dbStatus = dbStatus,
@@ -2595,7 +2586,6 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val appLanguage = LocalAppLanguage.current
-    val isFollowingDeviceLanguage by viewModel.isFollowingDeviceLanguage.collectAsStateWithLifecycle()
     val darkTheme by viewModel.isDarkMode.collectAsStateWithLifecycle()
     val contactPrefix by viewModel.contactNamePrefix.collectAsStateWithLifecycle()
     val nextCustomerId by viewModel.nextCustomerId.collectAsStateWithLifecycle()
@@ -2603,6 +2593,7 @@ fun SettingsScreen(
     val savedContactsRenameScope by viewModel.savedContactsRenameScope.collectAsStateWithLifecycle()
     val isRenamingMismatched by viewModel.isRenamingMismatchedContacts.collectAsStateWithLifecycle()
     var pendingPrefixPolicyPrompt by remember { mutableStateOf<String?>(null) }
+    var showAdvancedSettings by remember { mutableStateOf(false) }
 
     fun showBatchRenameResultToast(result: RenameMismatchedResult) {
         val message = when (result.status) {
@@ -2717,467 +2708,6 @@ fun SettingsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Subscription / Free Tier Status Card
-        item {
-            if (activeSubscription != null && !activeSubscription!!.isExpired(nowMillis)) {
-                SubscriptionStatusCard(
-                    info = activeSubscription,
-                    nowMillis = nowMillis
-                )
-            } else {
-                FreeUsageStatusCard(
-                    freeState = freeAccessState,
-                    onActivateCodeClick = {
-                        viewModel.navigateTo(Screen.SUBSCRIPTION_GATE)
-                    }
-                )
-            }
-        }
-        if (dbStatus !is gamalsolutions.gamalprojects.autosavecontactscrm.repositories.DbConnectionStatus.Checking) {
-            item {
-                ServerConnectionBadgeCard(
-                    dbStatus = dbStatus,
-                    isBusy = isRefreshingDb,
-                    onRetrySync = {
-                        subscriptionViewModel.syncConnectionAndUserData(onAutoUnlocked = {
-                            Toast.makeText(
-                                context,
-                                trText(appLanguage, "تم تفعيل اشتراكك بنجاح!", "Subscription activated successfully!"),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        })
-                    }
-                )
-            }
-        }
-
-        // Account Security Contact (Email or Mobile + Country Code): editable if not saved yet, read-only once saved
-        item {
-            AccountRecoveryContactSettingsCard(
-                boundRecoveryContact = boundRecoveryContact,
-                startupPromptDismissed = startupAccountPromptDismissed,
-                errorMessage = startupAccountError,
-                isSubmitting = isSubmittingStartupAccount,
-                onInputChanged = { subscriptionViewModel.clearStartupAccountError() },
-                onSubmit = { isEmail, email, countryCode, phone ->
-                    subscriptionViewModel.submitStartupRecoveryAccount(
-                        isEmailMode = isEmail,
-                        emailInput = email,
-                        countryCodeInput = countryCode,
-                        phoneInput = phone,
-                        onDeferredOffline = { reason ->
-                            Toast.makeText(
-                                context,
-                                trText(
-                                    appLanguage,
-                                    reason,
-                                    "No internet connection. App access is allowed, and your email/phone will NOT be saved locally until verified online."
-                                ),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    ) { synced ->
-                        Toast.makeText(
-                            context,
-                            trText(
-                                appLanguage,
-                                if (synced) "تم التحقق من الحساب وحفظه وتأمينه بنجاح."
-                                else "تم الحفظ.",
-                                if (synced) "Account recovery contact verified, saved & secured."
-                                else "Saved."
-                            ),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                },
-                showRecoveryAction = startupAccountConflictDetected,
-                onNavigateToRecovery = {
-                    subscriptionViewModel.clearStartupAccountError()
-                    viewModel.navigateTo(Screen.IDENTITY_RECOVERY)
-                },
-                startupPromptDeferredOffline = startupAccountPromptDeferredForSession
-            )
-        }
-
-        // Subscription Details & Account Recovery Quick Access Card
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Security,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tr("إدارة الحساب واستعادة الاشتراك", "Subscription & Account Recovery"),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            )
-                            Text(
-                                text = tr(
-                                    "عرض سجل الاشتراك والتواريخ أو استعادة الحساب عبر البريد/الجوال وكود الاستعادة.",
-                                    "View subscription timeline or recover your account via email/phone and recovery code."
-                                ),
-                                fontSize = 11.sp,
-                                color = Color.Gray
-                            )
-                        }
-                    }
-
-                    if (identitySnapshot.userId.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Surface(
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("settings_user_id_card")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = tr("معرف المستخدم", "User ID"),
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                                    )
-                                    Text(
-                                        text = identitySnapshot.userId,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
-                                        modifier = Modifier.testTag("settings_user_id_text")
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("User ID", identitySnapshot.userId))
-                                        Toast.makeText(
-                                            context,
-                                            trText(appLanguage, "تم نسخ معرف المستخدم: ${identitySnapshot.userId}", "Copied User ID: ${identitySnapshot.userId}"),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    },
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .testTag("settings_copy_user_id_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.ContentCopy,
-                                        contentDescription = tr("نسخ معرف المستخدم", "Copy user ID"),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Button(
-                        onClick = { viewModel.navigateTo(Screen.SUBSCRIPTION_DETAILS) },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("settings_subscription_details_button")
-                    ) {
-                        Icon(Icons.Default.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(tr("تفاصيل اشتراكي", "My Subscription"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    /*
-                     * تم تعليق زر الشاشة المستقلة لكود الاستعادة فقط لصالح شاشة الاستعادة عبر الإيميل أو الجوال.
-                    OutlinedButton(
-                        onClick = { viewModel.navigateTo(Screen.ACCOUNT_RECOVERY) },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("settings_account_recovery_button")
-                    ) {
-                        Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(tr("استعادة الحساب", "Recover Account"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    */
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    OutlinedButton(
-                        onClick = { viewModel.navigateTo(Screen.IDENTITY_RECOVERY) },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("settings_identity_recovery_button")
-                    ) {
-                        Icon(Icons.Default.ManageAccounts, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = tr("استعادة الهوية بعد الفورمات", "Recover Identity After Format"),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-
-        // Appearance (Light / Dark Mode) & Language (Arabic / English) Card
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (darkTheme) Icons.Default.DarkMode else Icons.Default.LightMode,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = tr("إعدادات المظهر واللغة", "Appearance & Language"),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Light / Dark Mode Switch & Quick Chips
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tr("مظهر التطبيق", "Theme Mode"),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
-                            )
-                            Text(
-                                text = if (darkTheme) {
-                                    tr("الوضع الليلي (Dark Mode)", "Dark Mode")
-                                } else {
-                                    tr("الوضع النهاري (Light Mode)", "Light Mode")
-                                },
-                                fontSize = 11.sp,
-                                color = Color.Gray
-                            )
-                        }
-                        Switch(
-                            checked = darkTheme,
-                            onCheckedChange = { viewModel.setDarkMode(it) },
-                            modifier = Modifier.testTag("switch_dark_mode")
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        FilterChip(
-                            selected = !darkTheme,
-                            onClick = { viewModel.setDarkMode(false) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.LightMode,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = tr("نهاري (Light)", "Light Mode"),
-                                    fontSize = 12.sp,
-                                    fontWeight = if (!darkTheme) FontWeight.Bold else FontWeight.Normal
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("theme_light_option")
-                        )
-                        FilterChip(
-                            selected = darkTheme,
-                            onClick = { viewModel.setDarkMode(true) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.DarkMode,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = tr("ليلي (Dark)", "Dark Mode"),
-                                    fontSize = 12.sp,
-                                    fontWeight = if (darkTheme) FontWeight.Bold else FontWeight.Normal
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("theme_dark_option")
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Divider(color = Color.Gray.copy(alpha = 0.2f))
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Language Switcher (Device Default / Arabic / English)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Language,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tr("لغة التطبيق (العربية / English)", "App Language (Arabic / English)"),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
-                            )
-                            Text(
-                                text = if (isFollowingDeviceLanguage) {
-                                    tr(
-                                        "يتبع لغة الجهاز تلقائياً (${if (appLanguage == AppLanguage.ARABIC) "العربية" else "English"})",
-                                        "Following device language (${if (appLanguage == AppLanguage.ARABIC) "Arabic" else "English"})"
-                                    )
-                                } else {
-                                    tr("تم تحديد اللغة يدوياً", "Manual language override active")
-                                },
-                                fontSize = 11.sp,
-                                color = Color.Gray
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    FilterChip(
-                        selected = isFollowingDeviceLanguage,
-                        onClick = { viewModel.useDeviceLanguage() },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = if (isFollowingDeviceLanguage) Icons.Default.Check else Icons.Default.PhoneAndroid,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = tr("لغة الجهاز (تلقائي)", "Device Default (Auto)"),
-                                fontSize = 12.sp,
-                                fontWeight = if (isFollowingDeviceLanguage) FontWeight.Bold else FontWeight.Normal
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("language_device_option")
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        val arabicSelected = !isFollowingDeviceLanguage && appLanguage == AppLanguage.ARABIC
-                        val englishSelected = !isFollowingDeviceLanguage && appLanguage == AppLanguage.ENGLISH
-                        FilterChip(
-                            selected = arabicSelected,
-                            onClick = { viewModel.setLanguage(AppLanguage.ARABIC) },
-                            leadingIcon = if (arabicSelected) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            } else null,
-                            label = {
-                                Text(
-                                    text = "العربية (AR)",
-                                    fontSize = 12.sp,
-                                    fontWeight = if (arabicSelected) FontWeight.Bold else FontWeight.Normal
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("language_arabic_option")
-                        )
-                        FilterChip(
-                            selected = englishSelected,
-                            onClick = { viewModel.setLanguage(AppLanguage.ENGLISH) },
-                            leadingIcon = if (englishSelected) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            } else null,
-                            label = {
-                                Text(
-                                    text = "English (EN)",
-                                    fontSize = 12.sp,
-                                    fontWeight = if (englishSelected) FontWeight.Bold else FontWeight.Normal
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("language_english_option")
-                        )
-                    }
-                }
-            }
-        }
-
         // Fixed Auto-Save Contact Naming Prefix Card
         item {
             var prefixInput by remember(contactPrefix) { mutableStateOf(contactPrefix) }
@@ -3361,258 +2891,654 @@ fun SettingsScreen(
             }
         }
 
-        // Existing Saved Contacts (Phonebook / WhatsApp) Naming Policy Card
+        // Collapsible Advanced Options Header
         item {
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (showAdvancedSettings) 180f else 0f,
+                label = "advanced_settings_chevron"
+            )
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(16.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier.testTag("existing_contacts_naming_policy_card")
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(
+                            alpha = if (showAdvancedSettings) 0.45f else 0.18f
+                        ),
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { showAdvancedSettings = !showAdvancedSettings }
+                    .testTag("advanced_settings_toggle")
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ContactPhone,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tr(
-                                    "الأرقام المحفوظة مسبقاً في الهاتف وواتساب",
-                                    "Already-Saved Phone & WhatsApp Contacts"
-                                ),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            )
-                            Text(
-                                text = tr(
-                                    "تحديد ما إذا كان التطبيق يعيد تسمية الجهات المحفوظة بأسماء تخالف الصيغة المحددة أو يكتفي بالجهات الجديدة فقط.",
-                                    "Choose whether to rename already-saved contacts whose names differ from the app format or handle new unsaved contacts only."
-                                ),
-                                fontSize = 11.sp,
-                                color = Color.Gray
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    val isNewOnly = existingContactsNamingMode == ExistingContactsNamingMode.NEW_ONLY
-                    val isRenameMismatched = existingContactsNamingMode == ExistingContactsNamingMode.RENAME_MISMATCHED
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isNewOnly) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                        },
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 64.dp)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                width = if (isNewOnly) 1.5.dp else 1.dp,
-                                color = if (isNewOnly) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    Color.Gray.copy(alpha = 0.25f)
-                                },
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                viewModel.setExistingContactsNamingMode(ExistingContactsNamingMode.NEW_ONLY)
-                            }
-                            .testTag("existing_naming_mode_new_only")
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = isNewOnly,
-                                onClick = {
-                                    viewModel.setExistingContactsNamingMode(ExistingContactsNamingMode.NEW_ONLY)
-                                }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tr(
-                                        "الاكتفاء بجهات الاتصال الجديدة غير المحفوظة مسبقاً",
-                                        "New unsaved contacts only"
-                                    ),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp
-                                )
-                                Text(
-                                    text = tr(
-                                        "الإبقاء على أسماء الأرقام المحفوظة مسبقاً كما هي دون أي تعديل.",
-                                        "Leave existing saved contact names in your phonebook and WhatsApp untouched."
-                                    ),
-                                    fontSize = 11.sp,
-                                    color = Color.Gray
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isRenameMismatched) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                width = if (isRenameMismatched) 1.5.dp else 1.dp,
-                                color = if (isRenameMismatched) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    Color.Gray.copy(alpha = 0.25f)
-                                },
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                viewModel.setExistingContactsNamingMode(ExistingContactsNamingMode.RENAME_MISMATCHED)
-                            }
-                            .testTag("existing_naming_mode_rename_mismatched")
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = isRenameMismatched,
-                                onClick = {
-                                    viewModel.setExistingContactsNamingMode(ExistingContactsNamingMode.RENAME_MISMATCHED)
-                                }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tr(
-                                        "إعادة تسمية المحفوظة المخالفة لصيغة التطبيق",
-                                        "Rename saved contacts differing from app format"
-                                    ),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp
-                                )
-                                Text(
-                                    text = tr(
-                                        "تحديث أسماء الأرقام المحفوظة مسبقاً التي تخالف الصيغة ($contactPrefix #) إلى صيغة التطبيق تلقائياً.",
-                                        "Automatically rename saved contacts whose names don't match '$contactPrefix #' to the app format."
-                                    ),
-                                    fontSize = 11.sp,
-                                    color = Color.Gray
-                                )
-                            }
-                        }
-                    }
-
-                    AnimatedVisibility(visible = isRenameMismatched) {
-                        SavedContactsRenameScopeSection(
-                            contactPrefix = contactPrefix,
-                            selectedScope = savedContactsRenameScope,
-                            isRenamingMismatched = isRenamingMismatched,
-                            onSelectScope = { viewModel.setSavedContactsRenameScope(it) },
-                            onRenameNowClick = {
-                                viewModel.renameMismatchedSavedContactsNow { result ->
-                                    showBatchRenameResultToast(result)
-                                }
-                            }
+                        Icon(
+                            imageVector = Icons.Default.Tune,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tr("خيارات متقدمة", "Advanced Options"),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (showAdvancedSettings) {
+                                tr("اضغط لإخفاء الإعدادات المتقدمة", "Tap to hide advanced settings")
+                            } else {
+                                tr("اضغط لإظهار بقية الإعدادات", "Tap to show all other settings")
+                            },
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Default.ExpandMore,
+                        contentDescription = tr("توسيع أو طي الخيارات المتقدمة", "Expand or collapse advanced options"),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.rotate(chevronRotation)
+                    )
                 }
             }
         }
 
-        // Cloud Contacts Sync & Internet Usage Permission (strictly opt-in, OFF by default)
-        item {
-            val cloudSyncEnabled by subscriptionViewModel.cloudSyncEnabled.collectAsStateWithLifecycle()
-            val isManualSyncing by subscriptionViewModel.isManualSyncingContacts.collectAsStateWithLifecycle()
-            var showSyncPermissionDialog by remember { mutableStateOf(false) }
+        if (showAdvancedSettings) {
+            // Subscription / Free Tier Status Card
+            item {
+                if (activeSubscription != null && !activeSubscription!!.isExpired(nowMillis)) {
+                    SubscriptionStatusCard(
+                        info = activeSubscription,
+                        nowMillis = nowMillis
+                    )
+                } else {
+                    FreeUsageStatusCard(
+                        freeState = freeAccessState,
+                        onActivateCodeClick = {
+                            viewModel.navigateTo(Screen.SUBSCRIPTION_GATE)
+                        }
+                    )
+                }
+            }
+            if (dbStatus !is gamalprojects.autosavecontactscrm.akramalahmadi.repositories.DbConnectionStatus.Checking) {
+                item {
+                    ServerConnectionBadgeCard(
+                        dbStatus = dbStatus,
+                        isBusy = isRefreshingDb,
+                        onRetrySync = {
+                            subscriptionViewModel.syncConnectionAndUserData(onAutoUnlocked = {
+                                Toast.makeText(
+                                    context,
+                                    trText(appLanguage, "تم تفعيل اشتراكك بنجاح!", "Subscription activated successfully!"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            })
+                        }
+                    )
+                }
+            }
 
-            if (showSyncPermissionDialog) {
-                AlertDialog(
-                    onDismissRequest = { showSyncPermissionDialog = false },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.CloudUpload,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    title = {
-                        Text(
-                            text = tr("إذن مزامنة العملاء مع السحابة", "Cloud Contacts Sync Permission"),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                    },
-                    text = {
-                        Text(
-                            text = tr(
-                                "عند السماح، سيقوم التطبيق برفع جهات الاتصال المحفوظة إلى الخادم السحابي عند التفعيل وبشكل دوري مخفف (كل 15 دقيقة على الأكثر عند توفر الإنترنت)، مما قد يستهلك بعضاً من باقة البيانات. هل تسمح بذلك؟",
-                                "If allowed, saved contacts will be uploaded to the cloud server on demand and at most every 15 minutes while connected, which may use mobile data. Do you allow this?"
-                            ),
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp
-                        )
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                showSyncPermissionDialog = false
-                                subscriptionViewModel.syncContactsNowWithPermission(enableAutoSync = true) { ok ->
-                                    Toast.makeText(
-                                        context,
-                                        if (ok) {
-                                            trText(appLanguage, "تم تفعيل المزامنة ورفع جهات الاتصال بنجاح", "Sync enabled and contacts uploaded")
-                                        } else {
-                                            trText(appLanguage, "تم تفعيل الإذن؛ ستتم المزامنة عند توفر الاتصال", "Permission enabled; sync will run when connected")
-                                        },
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("confirm_enable_cloud_sync_button")
-                        ) {
-                            Text(tr("السماح والتفعيل", "Allow & Enable"), fontWeight = FontWeight.Bold)
+            // Account Security Contact (Email or Mobile + Country Code): editable if not saved yet, read-only once saved
+            item {
+                AccountRecoveryContactSettingsCard(
+                    boundRecoveryContact = boundRecoveryContact,
+                    startupPromptDismissed = startupAccountPromptDismissed,
+                    errorMessage = startupAccountError,
+                    isSubmitting = isSubmittingStartupAccount,
+                    onInputChanged = { subscriptionViewModel.clearStartupAccountError() },
+                    onSubmit = { isEmail, email, countryCode, phone ->
+                        subscriptionViewModel.submitStartupRecoveryAccount(
+                            isEmailMode = isEmail,
+                            emailInput = email,
+                            countryCodeInput = countryCode,
+                            phoneInput = phone,
+                            onDeferredOffline = { reason ->
+                                Toast.makeText(
+                                    context,
+                                    trText(
+                                        appLanguage,
+                                        reason,
+                                        "No internet connection. App access is allowed, and your email/phone will NOT be saved locally until verified online."
+                                    ),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        ) { synced ->
+                            Toast.makeText(
+                                context,
+                                trText(
+                                    appLanguage,
+                                    if (synced) "تم التحقق من الحساب وحفظه وتأمينه بنجاح."
+                                    else "تم الحفظ.",
+                                    if (synced) "Account recovery contact verified, saved & secured."
+                                    else "Saved."
+                                ),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     },
-                    dismissButton = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(
+                    showRecoveryAction = startupAccountConflictDetected,
+                    onNavigateToRecovery = {
+                        subscriptionViewModel.clearStartupAccountError()
+                        viewModel.navigateTo(Screen.IDENTITY_RECOVERY)
+                    },
+                    startupPromptDeferredOffline = startupAccountPromptDeferredForSession
+                )
+            }
+
+            // Subscription Details & Account Recovery Quick Access Card
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Security,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("إدارة الحساب واستعادة الاشتراك", "Subscription & Account Recovery"),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                                Text(
+                                    text = tr(
+                                        "عرض سجل الاشتراك والتواريخ أو استعادة الحساب عبر البريد/الجوال وكود الاستعادة.",
+                                        "View subscription timeline or recover your account via email/phone and recovery code."
+                                    ),
+                                    fontSize = 11.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                        }
+
+                        if (identitySnapshot.userId.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Surface(
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("settings_user_id_card")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = tr("معرف المستخدم", "User ID"),
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                                        )
+                                        Text(
+                                            text = identitySnapshot.userId,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+                                            modifier = Modifier.testTag("settings_user_id_text")
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                            cm?.setPrimaryClip(android.content.ClipData.newPlainText("User ID", identitySnapshot.userId))
+                                            Toast.makeText(
+                                                context,
+                                                trText(appLanguage, "تم نسخ معرف المستخدم: ${identitySnapshot.userId}", "Copied User ID: ${identitySnapshot.userId}"),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        },
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("settings_copy_user_id_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.ContentCopy,
+                                            contentDescription = tr("نسخ معرف المستخدم", "Copy user ID"),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Button(
+                            onClick = { viewModel.navigateTo(Screen.SUBSCRIPTION_DETAILS) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_subscription_details_button")
+                        ) {
+                            Icon(Icons.Default.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(tr("تفاصيل اشتراكي", "My Subscription"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        /*
+                         * تم تعليق زر الشاشة المستقلة لكود الاستعادة فقط لصالح شاشة الاستعادة عبر الإيميل أو الجوال.
+                        OutlinedButton(
+                            onClick = { viewModel.navigateTo(Screen.ACCOUNT_RECOVERY) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_account_recovery_button")
+                        ) {
+                            Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(tr("استعادة الحساب", "Recover Account"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        */
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        OutlinedButton(
+                            onClick = { viewModel.navigateTo(Screen.IDENTITY_RECOVERY) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_identity_recovery_button")
+                        ) {
+                            Icon(Icons.Default.ManageAccounts, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = tr("استعادة الهوية بعد الفورمات", "Recover Identity After Format"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Appearance (Light / Dark Mode) & Language (Arabic / English) Card
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (darkTheme) Icons.Default.DarkMode else Icons.Default.LightMode,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = tr("إعدادات المظهر", "Appearance"),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Light / Dark Mode Switch & Quick Chips
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("مظهر التطبيق", "Theme Mode"),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    text = if (darkTheme) {
+                                        tr("الوضع الليلي", "Dark Mode")
+                                    } else {
+                                        tr("الوضع النهاري", "Light Mode")
+                                    },
+                                    fontSize = 11.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                            Switch(
+                                checked = darkTheme,
+                                onCheckedChange = { viewModel.setDarkMode(it) },
+                                modifier = Modifier.testTag("switch_dark_mode")
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            FilterChip(
+                                selected = !darkTheme,
+                                onClick = { viewModel.setDarkMode(false) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.LightMode,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = tr("نهاري", "Light Mode"),
+                                        fontSize = 12.sp,
+                                        fontWeight = if (!darkTheme) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("theme_light_option")
+                            )
+                            FilterChip(
+                                selected = darkTheme,
+                                onClick = { viewModel.setDarkMode(true) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.DarkMode,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = tr("ليلي", "Dark Mode"),
+                                        fontSize = 12.sp,
+                                        fontWeight = if (darkTheme) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("theme_dark_option")
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Existing Saved Contacts (Phonebook / WhatsApp) Naming Policy Card
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    modifier = Modifier.testTag("existing_contacts_naming_policy_card")
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ContactPhone,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr(
+                                        "الأرقام المحفوظة مسبقاً في الهاتف وواتساب",
+                                        "Already-Saved Phone & WhatsApp Contacts"
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                                Text(
+                                    text = tr(
+                                        "تحديد ما إذا كان التطبيق يعيد تسمية الجهات المحفوظة بأسماء تخالف الصيغة المحددة أو يكتفي بالجهات الجديدة فقط.",
+                                        "Choose whether to rename already-saved contacts whose names differ from the app format or handle new unsaved contacts only."
+                                    ),
+                                    fontSize = 11.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        val isNewOnly = existingContactsNamingMode == ExistingContactsNamingMode.NEW_ONLY
+                        val isRenameMismatched = existingContactsNamingMode == ExistingContactsNamingMode.RENAME_MISMATCHED
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isNewOnly) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(
+                                    width = if (isNewOnly) 1.5.dp else 1.dp,
+                                    color = if (isNewOnly) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        Color.Gray.copy(alpha = 0.25f)
+                                    },
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    viewModel.setExistingContactsNamingMode(ExistingContactsNamingMode.NEW_ONLY)
+                                }
+                                .testTag("existing_naming_mode_new_only")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = isNewOnly,
+                                    onClick = {
+                                        viewModel.setExistingContactsNamingMode(ExistingContactsNamingMode.NEW_ONLY)
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = tr(
+                                            "الاكتفاء بجهات الاتصال الجديدة غير المحفوظة مسبقاً",
+                                            "New unsaved contacts only"
+                                        ),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        text = tr(
+                                            "الإبقاء على أسماء الأرقام المحفوظة مسبقاً كما هي دون أي تعديل.",
+                                            "Leave existing saved contact names in your phonebook and WhatsApp untouched."
+                                        ),
+                                        fontSize = 11.sp,
+                                        color = Color.Gray
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isRenameMismatched) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(
+                                    width = if (isRenameMismatched) 1.5.dp else 1.dp,
+                                    color = if (isRenameMismatched) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        Color.Gray.copy(alpha = 0.25f)
+                                    },
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    viewModel.setExistingContactsNamingMode(ExistingContactsNamingMode.RENAME_MISMATCHED)
+                                }
+                                .testTag("existing_naming_mode_rename_mismatched")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = isRenameMismatched,
+                                    onClick = {
+                                        viewModel.setExistingContactsNamingMode(ExistingContactsNamingMode.RENAME_MISMATCHED)
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = tr(
+                                            "إعادة تسمية المحفوظة المخالفة لصيغة التطبيق",
+                                            "Rename saved contacts differing from app format"
+                                        ),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        text = tr(
+                                            "تحديث أسماء الأرقام المحفوظة مسبقاً التي تخالف الصيغة ($contactPrefix #) إلى صيغة التطبيق تلقائياً.",
+                                            "Automatically rename saved contacts whose names don't match '$contactPrefix #' to the app format."
+                                        ),
+                                        fontSize = 11.sp,
+                                        color = Color.Gray
+                                    )
+                                }
+                            }
+                        }
+
+                        AnimatedVisibility(visible = isRenameMismatched) {
+                            SavedContactsRenameScopeSection(
+                                contactPrefix = contactPrefix,
+                                selectedScope = savedContactsRenameScope,
+                                isRenamingMismatched = isRenamingMismatched,
+                                onSelectScope = { viewModel.setSavedContactsRenameScope(it) },
+                                onRenameNowClick = {
+                                    viewModel.renameMismatchedSavedContactsNow { result ->
+                                        showBatchRenameResultToast(result)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Cloud Contacts Sync & Internet Usage Permission (strictly opt-in, OFF by default)
+            item {
+                val cloudSyncEnabled by subscriptionViewModel.cloudSyncEnabled.collectAsStateWithLifecycle()
+                val isManualSyncing by subscriptionViewModel.isManualSyncingContacts.collectAsStateWithLifecycle()
+                var showSyncPermissionDialog by remember { mutableStateOf(false) }
+
+                if (showSyncPermissionDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showSyncPermissionDialog = false },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.CloudUpload,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        title = {
+                            Text(
+                                text = tr("إذن مزامنة العملاء مع السحابة", "Cloud Contacts Sync Permission"),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = tr(
+                                    "عند السماح، سيقوم التطبيق برفع جهات الاتصال المحفوظة إلى الخادم السحابي عند التفعيل وبشكل دوري مخفف (كل 15 دقيقة على الأكثر عند توفر الإنترنت)، مما قد يستهلك بعضاً من باقة البيانات. هل تسمح بذلك؟",
+                                    "If allowed, saved contacts will be uploaded to the cloud server on demand and at most every 15 minutes while connected, which may use mobile data. Do you allow this?"
+                                ),
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp
+                            )
+                        },
+                        confirmButton = {
+                            Button(
                                 onClick = {
                                     showSyncPermissionDialog = false
-                                    subscriptionViewModel.syncContactsNowWithPermission(enableAutoSync = false) { ok ->
+                                    subscriptionViewModel.syncContactsNowWithPermission(enableAutoSync = true) { ok ->
                                         Toast.makeText(
                                             context,
                                             if (ok) {
-                                                trText(appLanguage, "تمت المزامنة هذه المرة فقط بنجاح", "Synced once successfully")
+                                                trText(appLanguage, "تم تفعيل المزامنة ورفع جهات الاتصال بنجاح", "Sync enabled and contacts uploaded")
                                             } else {
-                                                trText(appLanguage, "تعذرت المزامنة حالياً، تحقق من الاتصال", "Sync failed; check connection")
+                                                trText(appLanguage, "تم تفعيل الإذن؛ ستتم المزامنة عند توفر الاتصال", "Permission enabled; sync will run when connected")
                                             },
                                             Toast.LENGTH_LONG
                                         ).show()
@@ -3620,574 +3546,594 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
-                                    .testTag("sync_once_only_button")
+                                    .testTag("confirm_enable_cloud_sync_button")
                             ) {
-                                Text(tr("مرة واحدة فقط", "Once Only"))
-                            }
-                            TextButton(
-                                onClick = { showSyncPermissionDialog = false },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("cancel_cloud_sync_dialog_button")
-                            ) {
-                                Text(tr("إلغاء", "Cancel"))
-                            }
-                        }
-                    }
-                )
-            }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("cloud_sync_settings_card")
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF0284C7).copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CloudUpload,
-                                contentDescription = tr("مزامنة السحابة", "Cloud Sync"),
-                                tint = Color(0xFF0284C7)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tr("المزامنة السحابية واستهلاك الإنترنت", "Cloud Sync & Data Usage"),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            )
-                            Text(
-                                text = if (cloudSyncEnabled) {
-                                    tr("مفعّلة بإذنك (مخففة لتوفير الإنترنت)", "Enabled with your permission (data-saving)")
-                                } else {
-                                    tr("متوقفة لتوفير باقة الإنترنت وحفظ البيانات محلياً", "Paused to save data and keep contacts local")
-                                },
-                                fontSize = 11.sp,
-                                color = if (cloudSyncEnabled) Color(0xFF10B981) else Color.Gray
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tr("السماح برفع جهات الاتصال للسحابة", "Allow Cloud Contacts Upload"),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
-                            )
-                            Text(
-                                text = tr(
-                                    "لا يتم رفع أي قائمة عملاء تلقائياً إلا بعد موافقتك وتفعيل هذا الخيار.",
-                                    "No contact list is uploaded automatically unless you grant permission here."
-                                ),
-                                fontSize = 11.sp,
-                                color = Color.Gray
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = cloudSyncEnabled,
-                            onCheckedChange = { wantEnable ->
-                                if (wantEnable) {
-                                    showSyncPermissionDialog = true
-                                } else {
-                                    subscriptionViewModel.setCloudSyncEnabled(false)
-                                    Toast.makeText(
-                                        context,
-                                        trText(appLanguage, "تم إيقاف المزامنة السحابية لتوفير الإنترنت", "Cloud sync paused to save mobile data"),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-                            modifier = Modifier.testTag("switch_cloud_contacts_sync")
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    OutlinedButton(
-                        onClick = {
-                            if (cloudSyncEnabled) {
-                                subscriptionViewModel.syncContactsNowWithPermission(enableAutoSync = false) { ok ->
-                                    Toast.makeText(
-                                        context,
-                                        if (ok) {
-                                            trText(appLanguage, "تمت مزامنة جهات الاتصال بنجاح", "Contacts synced successfully")
-                                        } else {
-                                            trText(appLanguage, "تعذرت المزامنة حالياً، تحقق من الاتصال", "Sync failed; check connection")
-                                        },
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            } else {
-                                showSyncPermissionDialog = true
+                                Text(tr("السماح والتفعيل", "Allow & Enable"), fontWeight = FontWeight.Bold)
                             }
                         },
-                        enabled = !isManualSyncing,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("manual_cloud_sync_button"),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        if (isManualSyncing) {
-                            CircularProgressIndicator(
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp)
+                        dismissButton = {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(
+                                    onClick = {
+                                        showSyncPermissionDialog = false
+                                        subscriptionViewModel.syncContactsNowWithPermission(enableAutoSync = false) { ok ->
+                                            Toast.makeText(
+                                                context,
+                                                if (ok) {
+                                                    trText(appLanguage, "تمت المزامنة هذه المرة فقط بنجاح", "Synced once successfully")
+                                                } else {
+                                                    trText(appLanguage, "تعذرت المزامنة حالياً، تحقق من الاتصال", "Sync failed; check connection")
+                                                },
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("sync_once_only_button")
+                                ) {
+                                    Text(tr("مرة واحدة فقط", "Once Only"))
+                                }
+                                TextButton(
+                                    onClick = { showSyncPermissionDialog = false },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("cancel_cloud_sync_dialog_button")
+                                ) {
+                                    Text(tr("إلغاء", "Cancel"))
+                                }
+                            }
+                        }
+                    )
+                }
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("cloud_sync_settings_card")
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF0284C7).copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CloudUpload,
+                                    contentDescription = tr("مزامنة السحابة", "Cloud Sync"),
+                                    tint = Color(0xFF0284C7)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("المزامنة السحابية واستهلاك الإنترنت", "Cloud Sync & Data Usage"),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                                Text(
+                                    text = if (cloudSyncEnabled) {
+                                        tr("مفعّلة بإذنك (مخففة لتوفير الإنترنت)", "Enabled with your permission (data-saving)")
+                                    } else {
+                                        tr("متوقفة لتوفير باقة الإنترنت وحفظ البيانات محلياً", "Paused to save data and keep contacts local")
+                                    },
+                                    fontSize = 11.sp,
+                                    color = if (cloudSyncEnabled) Color(0xFF10B981) else Color.Gray
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("السماح برفع جهات الاتصال للسحابة", "Allow Cloud Contacts Upload"),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    text = tr(
+                                        "لا يتم رفع أي قائمة عملاء تلقائياً إلا بعد موافقتك وتفعيل هذا الخيار.",
+                                        "No contact list is uploaded automatically unless you grant permission here."
+                                    ),
+                                    fontSize = 11.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = cloudSyncEnabled,
+                                onCheckedChange = { wantEnable ->
+                                    if (wantEnable) {
+                                        showSyncPermissionDialog = true
+                                    } else {
+                                        subscriptionViewModel.setCloudSyncEnabled(false)
+                                        Toast.makeText(
+                                            context,
+                                            trText(appLanguage, "تم إيقاف المزامنة السحابية لتوفير الإنترنت", "Cloud sync paused to save mobile data"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                modifier = Modifier.testTag("switch_cloud_contacts_sync")
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(tr("جاري المزامنة...", "Syncing..."), fontWeight = FontWeight.Bold)
-                        } else {
-                            Icon(imageVector = Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(tr("مزامنة العملاء الآن", "Sync Contacts Now"), fontWeight = FontWeight.Bold)
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedButton(
+                            onClick = {
+                                if (cloudSyncEnabled) {
+                                    subscriptionViewModel.syncContactsNowWithPermission(enableAutoSync = false) { ok ->
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) {
+                                                trText(appLanguage, "تمت مزامنة جهات الاتصال بنجاح", "Contacts synced successfully")
+                                            } else {
+                                                trText(appLanguage, "تعذرت المزامنة حالياً، تحقق من الاتصال", "Sync failed; check connection")
+                                            },
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                } else {
+                                    showSyncPermissionDialog = true
+                                }
+                            },
+                            enabled = !isManualSyncing,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("manual_cloud_sync_button"),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            if (isManualSyncing) {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(tr("جاري المزامنة...", "Syncing..."), fontWeight = FontWeight.Bold)
+                            } else {
+                                Icon(imageVector = Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(tr("مزامنة العملاء الآن", "Sync Contacts Now"), fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // Custom Local Export Folder Location (zero-permission SAF OpenDocumentTree)
-        item {
-            val exportFolderUri by viewModel.exportFolderUri.collectAsStateWithLifecycle()
-            val exportFolderLabel by viewModel.exportFolderLabel.collectAsStateWithLifecycle()
-            val folderPickerLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.OpenDocumentTree()
-            ) { uri ->
-                if (uri != null) {
-                    viewModel.setExportFolder(uri)
-                    Toast.makeText(
-                        context,
-                        trText(appLanguage, "تم حفظ مجلد التصدير بنجاح", "Export folder saved successfully"),
-                        Toast.LENGTH_SHORT
-                    ).show()
+            // Custom Local Export Folder Location (zero-permission SAF OpenDocumentTree)
+            item {
+                val exportFolderUri by viewModel.exportFolderUri.collectAsStateWithLifecycle()
+                val exportFolderLabel by viewModel.exportFolderLabel.collectAsStateWithLifecycle()
+                val folderPickerLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.OpenDocumentTree()
+                ) { uri ->
+                    if (uri != null) {
+                        viewModel.setExportFolder(uri)
+                        Toast.makeText(
+                            context,
+                            trText(appLanguage, "تم حفظ مجلد التصدير بنجاح", "Export folder saved successfully"),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("export_folder_settings_card")
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF0F766E).copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.FolderOpen,
+                                    contentDescription = tr("مجلد التصدير", "Export Folder"),
+                                    tint = Color(0xFF0F766E)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("مكان حفظ ملفات التصدير", "Export Folder Location"),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                                Text(
+                                    text = tr(
+                                        "اختر مجلداً محلياً لحفظ ملفات Excel وCSV وvCard مباشرةً",
+                                        "Choose a local folder for direct Excel, CSV, and vCard exports"
+                                    ),
+                                    fontSize = 11.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (!exportFolderUri.isNullOrBlank() && !exportFolderLabel.isNullOrBlank()) {
+                                    tr("المسار المحدد: $exportFolderLabel", "Selected folder: $exportFolderLabel")
+                                } else {
+                                    tr(
+                                        "المسار الحالي: الافتراضي (سيُطلب اختيار المكان عند كل تصدير)",
+                                        "Current path: Default (ask where to save on each export)"
+                                    )
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .testTag("export_folder_current_path")
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    try {
+                                        folderPickerLauncher.launch(null)
+                                    } catch (_: Exception) {
+                                        Toast.makeText(
+                                            context,
+                                            trText(appLanguage, "تعذر فتح منتقي المجلدات على هذا الجهاز", "Unable to open folder picker on this device"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("choose_export_folder_button")
+                            ) {
+                                Icon(imageVector = Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (exportFolderUri.isNullOrBlank()) {
+                                        tr("اختيار مجلد محلي", "Choose Folder")
+                                    } else {
+                                        tr("تغيير المجلد", "Change Folder")
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            if (!exportFolderUri.isNullOrBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        viewModel.clearExportFolder()
+                                        Toast.makeText(
+                                            context,
+                                            trText(appLanguage, "تمت إعادة التعيين إلى المسار الافتراضي", "Reset to default export location"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("reset_export_folder_button")
+                                ) {
+                                    Text(tr("الافتراضي", "Reset"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("export_folder_settings_card")
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF0F766E).copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.FolderOpen,
-                                contentDescription = tr("مجلد التصدير", "Export Folder"),
-                                tint = Color(0xFF0F766E)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+            // Push Name, Group Spam Filter, and Custom Group Isolation
+            item {
+                PushNameAndGroupSettingsCard(viewModel = viewModel)
+            }
+
+            // Blocklist & Exclusions
+            item {
+                BlocklistSettingsCard(viewModel = viewModel)
+            }
+
+            // One-Tap Purge & Rollback
+            item {
+                PurgeContactsSettingsCard(viewModel = viewModel)
+            }
+
+            // Gmail Synchronization Settings
+            item {
+                val email by viewModel.gmailAccount.collectAsStateWithLifecycle()
+                val googleSyncEnabled by viewModel.googleSyncEnabled.collectAsStateWithLifecycle()
+                val autoExportCrm by viewModel.autoExportCrm.collectAsStateWithLifecycle()
+                var textEmail by remember(email) { mutableStateOf(email) }
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFEA4335).copy(alpha = 0.1f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Sync,
+                                    contentDescription = null,
+                                    tint = Color(0xFFEA4335)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = tr("مكان حفظ ملفات التصدير", "Export Folder Location"),
+                                text = tr("مزامنة حساب Google / Gmail", "Google / Gmail Account Sync"),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )
-                            Text(
-                                text = tr(
-                                    "اختر مجلداً محلياً لحفظ ملفات Excel وCSV وvCard مباشرةً",
-                                    "Choose a local folder for direct Excel, CSV, and vCard exports"
-                                ),
-                                fontSize = 11.sp,
-                                color = Color.Gray
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Text(
+                            text = tr("عنوان حساب Gmail للعملاء:", "Target Gmail Account:"),
+                            fontSize = 12.sp,
+                            color = Color.Gray
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        OutlinedTextField(
+                            value = textEmail,
+                            onValueChange = {
+                                textEmail = it
+                                viewModel.updateGmailAccount(it)
+                            },
+                            placeholder = { Text(text = "example@gmail.com", fontSize = 13.sp) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = Color.Gray.copy(alpha = 0.4f)
+                            )
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Divider(color = Color.Gray.copy(alpha = 0.2f))
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Automatic Export Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("المزامنة والتصدير التلقائي", "Auto Google Contacts Sync"),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    text = tr(
+                                        "حفظ أي عميل جديد مجهول في جهات اتصال Gmail تلقائياً بمجرد رصده.",
+                                        "Automatically save new contacts to your linked Gmail account."
+                                    ),
+                                    fontSize = 10.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = googleSyncEnabled,
+                                onCheckedChange = { viewModel.toggleGoogleSync() }
                             )
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = if (!exportFolderUri.isNullOrBlank() && !exportFolderLabel.isNullOrBlank()) {
-                                tr("المسار المحدد: $exportFolderLabel", "Selected folder: $exportFolderLabel")
-                            } else {
-                                tr(
-                                    "المسار الحالي: الافتراضي (سيُطلب اختيار المكان عند كل تصدير)",
-                                    "Current path: Default (ask where to save on each export)"
-                                )
-                            },
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
-                                .testTag("export_folder_current_path")
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                try {
-                                    folderPickerLauncher.launch(null)
-                                } catch (_: Exception) {
-                                    Toast.makeText(
-                                        context,
-                                        trText(appLanguage, "تعذر فتح منتقي المجلدات على هذا الجهاز", "Unable to open folder picker on this device"),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("choose_export_folder_button")
+                        // Automatic CRM Export Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(imageVector = Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (exportFolderUri.isNullOrBlank()) {
-                                    tr("اختيار مجلد محلي", "Choose Folder")
-                                } else {
-                                    tr("تغيير المجلد", "Change Folder")
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("التصدير التلقائي لقاعدة البيانات", "Auto CRM CSV Backup"),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    text = tr(
+                                        "نسخ احتياطي تلقائي للتقارير وملف CSV عند إضافة عملاء جدد.",
+                                        "Automatically prepare CSV backups when new contacts are saved."
+                                    ),
+                                    fontSize = 10.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = autoExportCrm,
+                                onCheckedChange = { viewModel.toggleAutoExportCrm() }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Divider(color = Color.Gray.copy(alpha = 0.2f))
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Text(
+                            text = tr("العمليات اليدوية الفورية:", "Manual Sync Actions:"),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Import Button
+                            Button(
+                                onClick = {
+                                    viewModel.importFromGoogleContacts { count ->
+                                        Toast.makeText(
+                                            context,
+                                            trText(
+                                                appLanguage,
+                                                "تم استيراد $count عميل جديد من حساب Google بنجاح!",
+                                                "Imported $count new contacts from Google!"
+                                            ),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
                                 },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                    contentColor = MaterialTheme.colorScheme.primary
+                                ),
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(vertical = 12.dp)
+                            ) {
+                                Icon(imageVector = Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = tr("استيراد من Gmail", "Import from Gmail"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            // Export Button
+                            Button(
+                                onClick = {
+                                    if (textEmail.isBlank()) {
+                                        Toast.makeText(
+                                            context,
+                                            trText(
+                                                appLanguage,
+                                                "يرجى كتابة بريد Gmail أولاً لربط المزامنة!",
+                                                "Please enter a Gmail address first!"
+                                            ),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        viewModel.exportToGoogleContacts { count ->
+                                            if (count == -1) {
+                                                Toast.makeText(
+                                                    context,
+                                                    trText(appLanguage, "البريد الإلكتروني غير صالح!", "Invalid email address!"),
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            } else {
+                                                Toast.makeText(
+                                                    context,
+                                                    trText(
+                                                        appLanguage,
+                                                        "تم تصدير ومزامنة $count عميل بنجاح إلى حساب $textEmail!",
+                                                        "Synced $count contacts to $textEmail!"
+                                                    ),
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFEA4335).copy(alpha = 0.12f),
+                                    contentColor = Color(0xFFEA4335)
+                                ),
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(vertical = 12.dp)
+                            ) {
+                                Icon(imageVector = Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = tr("تصدير للجمايل", "Sync to Gmail"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Versioning and info details
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(text = tr("التفاصيل القانونية وحالة الإصدار", "Version & Privacy Details"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(text = tr("العلامة التجارية:", "Brand:"), fontSize = 12.sp, color = Color.Gray)
+                            Text(
+                                text = tr("الأحمدي", "Al-Ahmadi"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(text = tr("إصدار التطبيق:", "App Version:"), fontSize = 12.sp, color = Color.Gray)
+                            Text(
+                                text = tr("${BuildConfig.VERSION_NAME} (بناء مسجل)", "${BuildConfig.VERSION_NAME} (Production Build)"),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
-
-                        if (!exportFolderUri.isNullOrBlank()) {
-                            OutlinedButton(
-                                onClick = {
-                                    viewModel.clearExportFolder()
-                                    Toast.makeText(
-                                        context,
-                                        trText(appLanguage, "تمت إعادة التعيين إلى المسار الافتراضي", "Reset to default export location"),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("reset_export_folder_button")
-                            ) {
-                                Text(tr("الافتراضي", "Reset"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(text = tr("ترخيص الاستخدام:", "License:"), fontSize = 12.sp, color = Color.Gray)
+                            Text(text = tr("مفتوح المصدر (GPL)", "Open Source (GPL)"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
-                    }
-                }
-            }
-        }
-
-        // Push Name, Group Spam Filter, and Custom Group Isolation
-        item {
-            PushNameAndGroupSettingsCard(viewModel = viewModel)
-        }
-
-        // Blocklist & Exclusions
-        item {
-            BlocklistSettingsCard(viewModel = viewModel)
-        }
-
-        // One-Tap Purge & Rollback
-        item {
-            PurgeContactsSettingsCard(viewModel = viewModel)
-        }
-
-        // Gmail Synchronization Settings
-        item {
-            val email by viewModel.gmailAccount.collectAsStateWithLifecycle()
-            val googleSyncEnabled by viewModel.googleSyncEnabled.collectAsStateWithLifecycle()
-            val autoExportCrm by viewModel.autoExportCrm.collectAsStateWithLifecycle()
-            var textEmail by remember(email) { mutableStateOf(email) }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFEA4335).copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Sync,
-                                contentDescription = null,
-                                tint = Color(0xFFEA4335)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = tr("مزامنة حساب Google / Gmail", "Google / Gmail Account Sync"),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text(
-                        text = tr("عنوان حساب Gmail للعملاء:", "Target Gmail Account:"),
-                        fontSize = 12.sp,
-                        color = Color.Gray
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    OutlinedTextField(
-                        value = textEmail,
-                        onValueChange = {
-                            textEmail = it
-                            viewModel.updateGmailAccount(it)
-                        },
-                        placeholder = { Text(text = "example@gmail.com", fontSize = 13.sp) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = Color.Gray.copy(alpha = 0.4f)
-                        )
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Divider(color = Color.Gray.copy(alpha = 0.2f))
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Automatic Export Toggle
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(text = tr("سياسة الخصوصية:", "Privacy Policy:"), fontSize = 12.sp, color = Color.Gray)
                             Text(
-                                text = tr("المزامنة والتصدير التلقائي", "Auto Google Contacts Sync"),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
-                            )
-                            Text(
-                                text = tr(
-                                    "حفظ أي عميل جديد مجهول في جهات اتصال Gmail تلقائياً بمجرد رصده.",
-                                    "Automatically save new contacts to your linked Gmail account."
-                                ),
-                                fontSize = 10.sp,
-                                color = Color.Gray
+                                text = tr("الخصوصية محلية 100% (أوفلاين)", "100% Local Privacy (Offline)"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = googleSyncEnabled,
-                            onCheckedChange = { viewModel.toggleGoogleSync() }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Automatic CRM Export Toggle
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tr("التصدير التلقائي لقاعدة البيانات", "Auto CRM CSV Backup"),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
-                            )
-                            Text(
-                                text = tr(
-                                    "نسخ احتياطي تلقائي للتقارير وملف CSV عند إضافة عملاء جدد.",
-                                    "Automatically prepare CSV backups when new contacts are saved."
-                                ),
-                                fontSize = 10.sp,
-                                color = Color.Gray
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = autoExportCrm,
-                            onCheckedChange = { viewModel.toggleAutoExportCrm() }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Divider(color = Color.Gray.copy(alpha = 0.2f))
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text(
-                        text = tr("العمليات اليدوية الفورية:", "Manual Sync Actions:"),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Import Button
-                        Button(
-                            onClick = {
-                                viewModel.importFromGoogleContacts { count ->
-                                    Toast.makeText(
-                                        context,
-                                        trText(
-                                            appLanguage,
-                                            "تم استيراد $count عميل جديد من حساب Google بنجاح!",
-                                            "Imported $count new contacts from Google!"
-                                        ),
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                contentColor = MaterialTheme.colorScheme.primary
-                            ),
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(vertical = 12.dp)
-                        ) {
-                            Icon(imageVector = Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = tr("استيراد من Gmail", "Import from Gmail"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        // Export Button
-                        Button(
-                            onClick = {
-                                if (textEmail.isBlank()) {
-                                    Toast.makeText(
-                                        context,
-                                        trText(
-                                            appLanguage,
-                                            "يرجى كتابة بريد Gmail أولاً لربط المزامنة!",
-                                            "Please enter a Gmail address first!"
-                                        ),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                } else {
-                                    viewModel.exportToGoogleContacts { count ->
-                                        if (count == -1) {
-                                            Toast.makeText(
-                                                context,
-                                                trText(appLanguage, "البريد الإلكتروني غير صالح!", "Invalid email address!"),
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        } else {
-                                            Toast.makeText(
-                                                context,
-                                                trText(
-                                                    appLanguage,
-                                                    "تم تصدير ومزامنة $count عميل بنجاح إلى حساب $textEmail!",
-                                                    "Synced $count contacts to $textEmail!"
-                                                ),
-                                                Toast.LENGTH_LONG
-                                            ).show()
-                                        }
-                                    }
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFEA4335).copy(alpha = 0.12f),
-                                contentColor = Color(0xFFEA4335)
-                            ),
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(vertical = 12.dp)
-                        ) {
-                            Icon(imageVector = Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = tr("تصدير للجمايل", "Sync to Gmail"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Developer Info card
-        item {
-            DeveloperContactCard()
-        }
-
-        // Versioning and info details
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(text = tr("التفاصيل القانونية وحالة الإصدار", "Version & Privacy Details"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(text = tr("العلامة المطورة:", "Brand:"), fontSize = 12.sp, color = Color.Gray)
-                        Text(
-                            text = tr("جمال للحلول التقنية | Gamal Tech Solutions", "Gamal Tech Solutions"),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(text = tr("إصدار التطبيق:", "App Version:"), fontSize = 12.sp, color = Color.Gray)
-                        Text(
-                            text = tr("${BuildConfig.VERSION_NAME} (بناء مسجل)", "${BuildConfig.VERSION_NAME} (Production Build)"),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(text = tr("ترخيص الاستخدام:", "License:"), fontSize = 12.sp, color = Color.Gray)
-                        Text(text = tr("مفتوح المصدر (GPL)", "Open Source (GPL)"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(text = tr("سياسة الخصوصية:", "Privacy Policy:"), fontSize = 12.sp, color = Color.Gray)
-                        Text(
-                            text = tr("الخصوصية محلية 100% (أوفلاين)", "100% Local Privacy (Offline)"),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
                     }
                 }
             }

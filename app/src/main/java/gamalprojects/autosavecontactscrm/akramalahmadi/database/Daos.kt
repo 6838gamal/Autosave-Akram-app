@@ -1,4 +1,4 @@
-package gamalsolutions.gamalprojects.autosavecontactscrm.database
+package gamalprojects.autosavecontactscrm.akramalahmadi.database
 
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow

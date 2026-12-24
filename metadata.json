@@ -1,6 +1,6 @@
 {
-  "name": "جمال للحلول التقنية",
-  "description": "تطبيق جمال للحلول التقنية (Gamal Tech Solutions) لحفظ وإدارة جهات الاتصال والعملاء تلقائياً من المكالمات والرسائل والواتساب",
+  "name": "الأحمدي",
+  "description": "تطبيق الأحمدي لحفظ وإدارة جهات الاتصال والعملاء تلقائياً من المكالمات والرسائل والواتساب",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
