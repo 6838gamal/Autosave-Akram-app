@@ -109,14 +109,15 @@ jobs:
       - name: 🔐 Decode Keystore, Align, Sign with apksigner & Verify
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SIGNING_CERT_SHA256: ${{ secrets.SIGNING_CERT_SHA256 }}
         run: |
           set -euo pipefail
 
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "❌ One or more signing secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) are missing."
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "❌ One or more signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) are missing."
             exit 1
           fi
 
@@ -154,7 +155,7 @@ jobs:
 
           "$APKSIGNER" sign \
             --ks release.keystore \
-            --ks-pass env:KEYSTORE_PASSWORD \
+            --ks-pass env:STORE_PASSWORD \
             --ks-key-alias "$KEY_ALIAS" \
             --key-pass env:KEY_PASSWORD \
             --v1-signing-enabled true \
@@ -165,7 +166,18 @@ jobs:
           echo "✅ APK signed with apksigner (v1 + v2 + v3)"
 
           echo "🔍 Verifying APK signature..."
-          "$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK"
+          VERIFY_OUTPUT=$("$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK")
+          echo "$VERIFY_OUTPUT"
+
+          if [ -n "${SIGNING_CERT_SHA256:-}" ]; then
+            EXPECTED_SHA256=$(echo "$SIGNING_CERT_SHA256" | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')
+            ACTUAL_SHA256=$(echo "$VERIFY_OUTPUT" | grep -i 'SHA-256 digest' | head -n 1 | sed 's/.*digest:[[:space:]]*//I' | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')
+            if [ "$EXPECTED_SHA256" != "$ACTUAL_SHA256" ]; then
+              echo "❌ SHA-256 certificate fingerprint mismatch! Expected: $EXPECTED_SHA256 | Actual: $ACTUAL_SHA256"
+              exit 1
+            fi
+            echo "✅ SHA-256 certificate fingerprint matched SIGNING_CERT_SHA256"
+          fi
           echo "✅ APK signature verified successfully"
 
           # حذف النسخة غير الموقّعة والمحاذاة لضمان بقاء النسخة الموقّعة فقط
