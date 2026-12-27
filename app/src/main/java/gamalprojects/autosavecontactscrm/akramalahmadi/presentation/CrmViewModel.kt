@@ -2,7 +2,9 @@ package gamalprojects.autosavecontactscrm.akramalahmadi.presentation
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import gamalprojects.autosavecontactscrm.akramalahmadi.database.AppDatabase
@@ -14,9 +16,12 @@ import gamalprojects.autosavecontactscrm.akramalahmadi.export.ExportManager
 import gamalprojects.autosavecontactscrm.akramalahmadi.export.ShareChannel
 import gamalprojects.autosavecontactscrm.akramalahmadi.export.ShareOutcome
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.BulkPhoneExtractor
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.ContactsManager
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.ExistingContactsNamingMode
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.ExtractedBulkContact
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.PermissionManager
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.PhoneNumberUtils
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.SavedContactsRenameScope
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.WhatsAppMonitoringConfig
 import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.ContactsRepository
@@ -116,17 +121,21 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
     private val _smsNotifEnabled = MutableStateFlow(true)
     val smsNotifEnabled: StateFlow<Boolean> = _smsNotifEnabled.asStateFlow()
 
-    private val _accessibilityGranted = MutableStateFlow(false)
-    val accessibilityGranted: StateFlow<Boolean> = _accessibilityGranted.asStateFlow()
+    // Play-safe Bulk Capture (clipboard paste, WhatsApp Share Intent, exported chat files)
+    private val _showBulkImportDialog = MutableStateFlow(false)
+    val showBulkImportDialog: StateFlow<Boolean> = _showBulkImportDialog.asStateFlow()
 
-    private val _scrollCaptureEnabled = MutableStateFlow(true)
-    val scrollCaptureEnabled: StateFlow<Boolean> = _scrollCaptureEnabled.asStateFlow()
+    private val _bulkImportCandidates = MutableStateFlow<List<ExtractedBulkContact>>(emptyList())
+    val bulkImportCandidates: StateFlow<List<ExtractedBulkContact>> = _bulkImportCandidates.asStateFlow()
 
-    private val _whatsAppAccessEnabled = MutableStateFlow(true)
-    val whatsAppAccessEnabled: StateFlow<Boolean> = _whatsAppAccessEnabled.asStateFlow()
+    private val _isBulkImporting = MutableStateFlow(false)
+    val isBulkImporting: StateFlow<Boolean> = _isBulkImporting.asStateFlow()
 
-    private val _whatsAppBusinessAccessEnabled = MutableStateFlow(true)
-    val whatsAppBusinessAccessEnabled: StateFlow<Boolean> = _whatsAppBusinessAccessEnabled.asStateFlow()
+    private val _bulkImportSourceLabel = MutableStateFlow(WhatsAppMonitoringConfig.SOURCE_WHATSAPP)
+    val bulkImportSourceLabel: StateFlow<String> = _bulkImportSourceLabel.asStateFlow()
+
+    private val _bulkImportSummaryMessage = MutableStateFlow<String?>(null)
+    val bulkImportSummaryMessage: StateFlow<String?> = _bulkImportSummaryMessage.asStateFlow()
 
     // Theme state (Dark/Light Mode)
     private val _isDarkMode = MutableStateFlow(AppPreferences.isDarkMode(application))
@@ -301,10 +310,6 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
         _whatsAppBusinessNotifEnabled.value = WhatsAppMonitoringConfig.isWhatsAppBusinessNotificationMonitoringEnabled(context)
         _callNotifEnabled.value = WhatsAppMonitoringConfig.isCallNotificationMonitoringEnabled(context)
         _smsNotifEnabled.value = WhatsAppMonitoringConfig.isSmsNotificationMonitoringEnabled(context)
-        _accessibilityGranted.value = PermissionManager.isAccessibilityServiceEnabled(context)
-        _scrollCaptureEnabled.value = WhatsAppMonitoringConfig.isScrollCaptureEnabled(context)
-        _whatsAppAccessEnabled.value = WhatsAppMonitoringConfig.isWhatsAppAccessibilityMonitoringEnabled(context)
-        _whatsAppBusinessAccessEnabled.value = WhatsAppMonitoringConfig.isWhatsAppBusinessAccessibilityMonitoringEnabled(context)
 
         val userPaused = isMonitoringManuallyPaused(context)
         val inUnlockedApp = _currentScreen.value != Screen.SPLASH && _currentScreen.value != Screen.SUBSCRIPTION_GATE
@@ -343,25 +348,209 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
         _smsNotifEnabled.value = next
     }
 
-    fun toggleScrollCaptureMaster() {
-        val context = getApplication<Application>()
-        val next = !_scrollCaptureEnabled.value
-        WhatsAppMonitoringConfig.setScrollCaptureEnabled(context, next)
-        _scrollCaptureEnabled.value = next
+    fun openBulkImportDialog() {
+        _bulkImportSummaryMessage.value = null
+        _showBulkImportDialog.value = true
     }
 
-    fun toggleWhatsAppAccessMonitoring() {
-        val context = getApplication<Application>()
-        val next = !_whatsAppAccessEnabled.value
-        WhatsAppMonitoringConfig.setWhatsAppAccessibilityMonitoringEnabled(context, next)
-        _whatsAppAccessEnabled.value = next
+    fun dismissBulkImportDialog() {
+        _showBulkImportDialog.value = false
+        _bulkImportSummaryMessage.value = null
     }
 
-    fun toggleWhatsAppBusinessAccessMonitoring() {
+    fun setBulkImportSource(label: String) {
+        _bulkImportSourceLabel.value = label
+    }
+
+    fun setBulkImportNotice(message: String) {
+        _bulkImportSummaryMessage.value = message
+    }
+
+    fun toggleBulkCandidateSelection(normalizedPhone: String) {
+        _bulkImportCandidates.value = _bulkImportCandidates.value.map { item ->
+            if (item.normalizedPhone == normalizedPhone && !item.isAlreadySaved) {
+                item.copy(isSelected = !item.isSelected)
+            } else {
+                item
+            }
+        }
+    }
+
+    fun setAllBulkCandidatesSelected(selected: Boolean) {
+        _bulkImportCandidates.value = _bulkImportCandidates.value.map { item ->
+            if (!item.isAlreadySaved) item.copy(isSelected = selected) else item
+        }
+    }
+
+    fun parseBulkText(rawText: String, sourceLabel: String = _bulkImportSourceLabel.value) {
+        if (rawText.isBlank()) {
+            _bulkImportSummaryMessage.value = "لا يوجد نص لاستخراج الأرقام منه."
+            return
+        }
+        viewModelScope.launch {
+            _isBulkImporting.value = true
+            _bulkImportSourceLabel.value = sourceLabel
+            _bulkImportSummaryMessage.value = null
+            try {
+                val enriched = extractAndMarkSaved(rawText)
+                _bulkImportCandidates.value = enriched
+                val newCount = enriched.count { !it.isAlreadySaved }
+                _bulkImportSummaryMessage.value = when {
+                    enriched.isEmpty() -> "لم يتم العثور على أرقام هواتف صالحة في النص."
+                    newCount == 0 -> "تم العثور على ${enriched.size} رقم وجميعها محفوظة مسبقاً."
+                    else -> "تم اكتشاف ${enriched.size} رقم ($newCount جديد جاهز للحفظ)."
+                }
+            } finally {
+                _isBulkImporting.value = false
+            }
+        }
+    }
+
+    fun parseBulkFile(uri: Uri, sourceLabel: String = _bulkImportSourceLabel.value) {
+        viewModelScope.launch {
+            _isBulkImporting.value = true
+            _bulkImportSourceLabel.value = sourceLabel
+            _bulkImportSummaryMessage.value = null
+            try {
+                val extractedText = BulkPhoneExtractor.extractTextFromUri(getApplication(), uri)
+                if (extractedText.isBlank()) {
+                    _bulkImportCandidates.value = emptyList()
+                    _bulkImportSummaryMessage.value = "تعذر قراءة محتوى الملف أو أنه فارغ."
+                    return@launch
+                }
+                val enriched = extractAndMarkSaved(extractedText)
+                _bulkImportCandidates.value = enriched
+                val newCount = enriched.count { !it.isAlreadySaved }
+                _bulkImportSummaryMessage.value = when {
+                    enriched.isEmpty() -> "لم يتم العثور على أرقام هواتف صالحة داخل الملف."
+                    newCount == 0 -> "تم فحص الملف (${enriched.size} رقم) وجميعها محفوظة مسبقاً."
+                    else -> "تم استخراج ${enriched.size} رقم من الملف ($newCount جديد جاهز للحفظ)."
+                }
+            } catch (_: Exception) {
+                _bulkImportSummaryMessage.value = "تعذر فتح الملف المختار. جرب ملف .txt أو .zip أو .vcf أو .csv."
+            } finally {
+                _isBulkImporting.value = false
+            }
+        }
+    }
+
+    fun handleSharedIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action ?: return
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
+
+        val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        val streamUris = mutableListOf<Uri>()
+        if (action == Intent.ACTION_SEND) {
+            val singleUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            if (singleUri != null) streamUris.add(singleUri)
+        } else {
+            val listUris = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+            }
+            if (!listUris.isNullOrEmpty()) streamUris.addAll(listUris)
+        }
+
+        if (sharedText.isBlank() && streamUris.isEmpty()) return
+
+        _bulkImportSourceLabel.value = WhatsAppMonitoringConfig.SOURCE_WHATSAPP
+        _bulkImportSummaryMessage.value = null
+        _showBulkImportDialog.value = true
+
+        viewModelScope.launch {
+            _isBulkImporting.value = true
+            try {
+                val combined = StringBuilder()
+                if (sharedText.isNotBlank()) combined.append(sharedText).append('\n')
+                for (uri in streamUris) {
+                    try {
+                        combined.append(BulkPhoneExtractor.extractTextFromUri(getApplication(), uri)).append('\n')
+                    } catch (_: Exception) {
+                    }
+                }
+                val enriched = extractAndMarkSaved(combined.toString())
+                _bulkImportCandidates.value = enriched
+                val newCount = enriched.count { !it.isAlreadySaved }
+                _bulkImportSummaryMessage.value = when {
+                    enriched.isEmpty() -> "لم يتم العثور على أرقام هواتف صالحة في المحتوى المشارَك."
+                    newCount == 0 -> "جميع الأرقام (${enriched.size}) محفوظة مسبقاً."
+                    else -> "تم استقبال ${enriched.size} رقم من المشاركة ($newCount جديد جاهز للحفظ)."
+                }
+            } finally {
+                _isBulkImporting.value = false
+            }
+        }
+        // Clear processed action so rotation does not re-trigger the share sheet
+        intent.action = Intent.ACTION_MAIN
+    }
+
+    private suspend fun extractAndMarkSaved(rawText: String): List<ExtractedBulkContact> =
+        withContext(Dispatchers.IO) {
+            val extracted = BulkPhoneExtractor.extractFromText(rawText)
+            if (extracted.isEmpty()) return@withContext emptyList()
+            val savedNorms = db.contactDao().getAllContactsSync()
+                .map { PhoneNumberUtils.normalize(it.phone) }
+                .filter { it.length >= 7 }
+                .toSet()
+            extracted.map { item ->
+                val alreadySaved = item.normalizedPhone in savedNorms
+                item.copy(
+                    isAlreadySaved = alreadySaved,
+                    isSelected = !alreadySaved
+                )
+            }
+        }
+
+    fun saveSelectedBulkContacts(onDone: (saved: Int, skipped: Int) -> Unit) {
+        val toSave = _bulkImportCandidates.value.filter { it.isSelected && !it.isAlreadySaved }
+        if (toSave.isEmpty()) {
+            onDone(0, 0)
+            return
+        }
+        val source = _bulkImportSourceLabel.value
         val context = getApplication<Application>()
-        val next = !_whatsAppBusinessAccessEnabled.value
-        WhatsAppMonitoringConfig.setWhatsAppBusinessAccessibilityMonitoringEnabled(context, next)
-        _whatsAppBusinessAccessEnabled.value = next
+        viewModelScope.launch {
+            _isBulkImporting.value = true
+            var saved = 0
+            var skipped = 0
+            try {
+                for (item in toSave) {
+                    val ok = repo.processNewConnection(
+                        context = context,
+                        rawNumber = item.phoneNumber,
+                        source = source,
+                        contentSnippet = "استخراج سريع بالجملة",
+                        pushName = item.pushName
+                    )
+                    if (ok) saved++ else skipped++
+                }
+                val savedNorms = withContext(Dispatchers.IO) {
+                    db.contactDao().getAllContactsSync()
+                        .map { PhoneNumberUtils.normalize(it.phone) }
+                        .filter { it.length >= 7 }
+                        .toSet()
+                }
+                _bulkImportCandidates.value = _bulkImportCandidates.value.map { item ->
+                    if (item.normalizedPhone in savedNorms) {
+                        item.copy(isAlreadySaved = true, isSelected = false)
+                    } else {
+                        item
+                    }
+                }
+                _bulkImportSummaryMessage.value = "تم حفظ $saved عميل جديد (وتخطي $skipped)."
+                onDone(saved, skipped)
+            } finally {
+                _isBulkImporting.value = false
+            }
+        }
     }
 
     fun rebindNotificationListener(): Boolean {

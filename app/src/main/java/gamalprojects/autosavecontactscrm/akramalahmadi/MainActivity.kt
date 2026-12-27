@@ -1,6 +1,7 @@
 package gamalprojects.autosavecontactscrm.akramalahmadi
 
 import android.app.ActivityManager
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
@@ -23,6 +24,7 @@ class MainActivity : ComponentActivity() {
         applyCustomTaskDescription()
 
         crmViewModel = ViewModelProvider(this)[CrmViewModel::class.java]
+        crmViewModel.handleSharedIntent(intent)
 
         setContent {
             MaterialTheme {
@@ -30,6 +32,14 @@ class MainActivity : ComponentActivity() {
                     AutoSaveCrmApp(viewModel = crmViewModel)
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (::crmViewModel.isInitialized) {
+            crmViewModel.handleSharedIntent(intent)
         }
     }
 
