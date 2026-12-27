@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.RecoverIdentityResponse
 import gamalprojects.autosavecontactscrm.akramalahmadi.presentation.tr
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -82,6 +83,9 @@ import java.util.Locale
 fun IdentityRecoveryScreen(
     viewModel: IdentityRecoveryViewModel = viewModel(),
     showTopBar: Boolean = true,
+    prefillPhone: String? = null,
+    initialChallenge: RecoverIdentityResponse? = null,
+    onInitialHandoffConsumed: () -> Unit = {},
     onSuccess: (String) -> Unit,
     onSkip: () -> Unit = {}
 ) {
@@ -92,9 +96,23 @@ fun IdentityRecoveryScreen(
 
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var phone by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf(prefillPhone.orEmpty()) }
     var recoveryCode by remember { mutableStateOf("") }
     var notifiedOldUserId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(prefillPhone, initialChallenge) {
+        val cleanPhone = prefillPhone?.trim()?.takeIf { it.isNotBlank() }
+        if (cleanPhone != null || initialChallenge != null) {
+            if (cleanPhone != null && phone.isBlank()) {
+                phone = cleanPhone
+            }
+            viewModel.prepareFromConflict(
+                phone = cleanPhone ?: initialChallenge?.boundPhone ?: initialChallenge?.accountId,
+                existingChallenge = initialChallenge
+            )
+            onInitialHandoffConsumed()
+        }
+    }
 
     LaunchedEffect(state) {
         when (val s = state) {
@@ -307,8 +325,8 @@ fun IdentityRecoveryScreen(
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = tr(
-                                            "الحساب موجود في قاعدة البيانات. أدخل كود الاستعادة الخاص بك لإثبات الملكية.",
-                                            "Your account was found in the database. Enter your recovery code to verify ownership."
+                                            "رقم الجوال مستخدم مسبقاً في قاعدة البيانات. أدخل الرمز السري (رمز الاستعادة) لإثبات الملكية واستعادة حسابك.",
+                                            "This phone number is already registered in the database. Enter your secret recovery code to verify ownership and restore your account."
                                         ),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant

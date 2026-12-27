@@ -545,6 +545,9 @@ class StartupRecoveryAccountPromptTest {
     }
 
     private fun stubConnectApi(
+        onRecoverIdentity: suspend (RecoverIdentityRequest) -> Response<RecoverIdentityResponse> = {
+            Response.success(RecoverIdentityResponse(found = false))
+        },
         onConnect: suspend (SubscriptionConnectRequest) -> Response<SubscriptionApiResponse>
     ): SubscriptionApiService = object : SubscriptionApiService {
         override suspend fun activateCode(
@@ -588,7 +591,7 @@ class StartupRecoveryAccountPromptTest {
             authorization: String?,
             apiKey: String?,
             request: RecoverIdentityRequest
-        ): Response<RecoverIdentityResponse> = error("unused")
+        ): Response<RecoverIdentityResponse> = onRecoverIdentity(request)
 
         override suspend fun confirmRecoverIdentity(
             authorization: String?,

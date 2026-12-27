@@ -197,6 +197,8 @@ fun ExistingAccountMigrationDialog(
     errorMessage: String?,
     isSubmitting: Boolean,
     onInputChanged: () -> Unit = {},
+    showRecoveryAction: Boolean = false,
+    onNavigateToRecovery: () -> Unit = {},
     onSubmit: (String) -> Unit
 ) {
     var accountInput by remember { mutableStateOf("") }
@@ -336,6 +338,32 @@ fun ExistingAccountMigrationDialog(
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
+                }
+
+                if (showRecoveryAction) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    FilledTonalButton(
+                        onClick = onNavigateToRecovery,
+                        enabled = !isSubmitting,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("migration_go_to_recovery_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.VerifiedUser,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = tr("إدخال الرمز السري لاستعادة الحساب", "Enter Secret Code to Recover Account"),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
@@ -627,7 +655,7 @@ fun StartupRecoveryAccountDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = tr("استعادة الحساب برمز الاستعادة", "Recover Account with Secret"),
+                            text = tr("إدخال الرمز السري لاستعادة الحساب", "Enter Secret Code to Recover Account"),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center
@@ -874,7 +902,7 @@ fun AccountRecoveryContactSettingsCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = tr("استعادة الحساب برمز الاستعادة", "Recover Account with Secret"),
+                            text = tr("إدخال الرمز السري لاستعادة الحساب", "Enter Secret Code to Recover Account"),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center

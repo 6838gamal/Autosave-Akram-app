@@ -16,6 +16,7 @@ import gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.SubscriptionConstants
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.UserIdentityManager
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.UserNetworkSnapshot
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.RecoverIdentityResponse
 import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.ActivationResult
 import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.ActiveSubscriptionInfo
 import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.DbConnectionStatus
@@ -203,6 +204,18 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
 
     private val _startupAccountConflictDetected = MutableStateFlow(false)
     val startupAccountConflictDetected: StateFlow<Boolean> = _startupAccountConflictDetected.asStateFlow()
+
+    private val _migrationConflictDetected = MutableStateFlow(false)
+    val migrationConflictDetected: StateFlow<Boolean> = _migrationConflictDetected.asStateFlow()
+
+    private val _pendingRecoveryPrefillPhone = MutableStateFlow<String?>(null)
+    val pendingRecoveryPrefillPhone: StateFlow<String?> = _pendingRecoveryPrefillPhone.asStateFlow()
+
+    private val _pendingRecoveryChallenge = MutableStateFlow<RecoverIdentityResponse?>(null)
+    val pendingRecoveryChallenge: StateFlow<RecoverIdentityResponse?> = _pendingRecoveryChallenge.asStateFlow()
+
+    private var lastConflictPhone: String? = null
+    private var lastConflictChallenge: RecoverIdentityResponse? = null
 
     private val _isCheckingStorageIntegrity = MutableStateFlow(false)
     val isCheckingStorageIntegrity: StateFlow<Boolean> = _isCheckingStorageIntegrity.asStateFlow()
@@ -544,12 +557,16 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
                             _startupAccountPromptDeferredForSession.value = false
                             _startupAccountError.value = retryResult.reason
                             _startupAccountConflictDetected.value = true
+                            lastConflictPhone = retryResult.accountId
+                            lastConflictChallenge = retryResult.recoveryData
                         }
                         is StartupAccountBindingResult.Failed -> {
                             pendingInMemoryRecoveryContact = null
                             _startupAccountPromptDeferredForSession.value = false
                             _startupAccountError.value = retryResult.reason
                             _startupAccountConflictDetected.value = false
+                            lastConflictPhone = null
+                            lastConflictChallenge = null
                         }
                         is StartupAccountBindingResult.DeferredOffline -> {
                             // Still offline: keep deferred in memory without storing locally
@@ -684,23 +701,51 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
 
     fun clearMigrationError() {
         _migrationError.value = null
+        _migrationConflictDetected.value = false
     }
 
-    fun submitExistingUserMigration(accountInput: String) {
+    fun prepareRecoveryHandoffFromConflict() {
+        _pendingRecoveryPrefillPhone.value = lastConflictPhone
+        _pendingRecoveryChallenge.value = lastConflictChallenge
+    }
+
+    fun consumePendingRecoveryHandoff() {
+        _pendingRecoveryPrefillPhone.value = null
+        _pendingRecoveryChallenge.value = null
+    }
+
+    fun submitExistingUserMigration(
+        accountInput: String,
+        onAccountAlreadyExists: ((reason: String, accountId: String) -> Unit)? = null
+    ) {
         viewModelScope.launch {
             _isSubmittingMigration.value = true
             _migrationError.value = null
+            _migrationConflictDetected.value = false
             try {
                 when (val result = repo.completeExistingUserMigration(getApplication(), accountInput)) {
                     is MigrationBindingResult.Success -> {
                         _migrationError.value = null
+                        _migrationConflictDetected.value = false
+                        lastConflictPhone = null
+                        lastConflictChallenge = null
                         _localBoundContact.value = result.accountId
                         if (!result.generatedRecoverySecret.isNullOrBlank()) {
                             _pendingRecoverySecretDialog.value = result.generatedRecoverySecret
                         }
                     }
+                    is MigrationBindingResult.AccountAlreadyExists -> {
+                        _migrationError.value = result.reason
+                        _migrationConflictDetected.value = true
+                        lastConflictPhone = result.accountId
+                        lastConflictChallenge = result.recoveryData
+                        _pendingRecoveryPrefillPhone.value = result.accountId
+                        _pendingRecoveryChallenge.value = result.recoveryData
+                        onAccountAlreadyExists?.invoke(result.reason, result.accountId)
+                    }
                     is MigrationBindingResult.Failed -> {
                         _migrationError.value = result.reason
+                        _migrationConflictDetected.value = false
                     }
                 }
             } finally {
@@ -727,6 +772,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
         countryCodeInput: String,
         phoneInput: String,
         onDeferredOffline: ((reason: String) -> Unit)? = null,
+        onAccountAlreadyExists: ((reason: String, accountId: String) -> Unit)? = null,
         onSaved: ((syncedToServer: Boolean) -> Unit)? = null
     ) {
         viewModelScope.launch {
@@ -745,6 +791,8 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
                 ) {
                     is StartupAccountBindingResult.Success -> {
                         pendingInMemoryRecoveryContact = null
+                        lastConflictPhone = null
+                        lastConflictChallenge = null
                         _startupAccountPromptDeferredForSession.value = false
                         _startupAccountError.value = null
                         _startupAccountConflictDetected.value = false
@@ -770,11 +818,18 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
                         pendingInMemoryRecoveryContact = null
                         _startupAccountError.value = result.reason
                         _startupAccountConflictDetected.value = true
+                        lastConflictPhone = result.accountId
+                        lastConflictChallenge = result.recoveryData
+                        _pendingRecoveryPrefillPhone.value = result.accountId
+                        _pendingRecoveryChallenge.value = result.recoveryData
+                        onAccountAlreadyExists?.invoke(result.reason, result.accountId)
                     }
                     is StartupAccountBindingResult.Failed -> {
                         pendingInMemoryRecoveryContact = null
                         _startupAccountError.value = result.reason
                         _startupAccountConflictDetected.value = false
+                        lastConflictPhone = null
+                        lastConflictChallenge = null
                     }
                 }
             } finally {

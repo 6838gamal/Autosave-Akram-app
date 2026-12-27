@@ -19,6 +19,8 @@ import gamalprojects.autosavecontactscrm.akramalahmadi.managers.UserNetworkSnaps
 import gamalprojects.autosavecontactscrm.akramalahmadi.network.ClientSyncBatchRequest
 import gamalprojects.autosavecontactscrm.akramalahmadi.network.ClientSyncItem
 import gamalprojects.autosavecontactscrm.akramalahmadi.network.FlexibleLongAdapterFactory
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.RecoverIdentityRequest
+import gamalprojects.autosavecontactscrm.akramalahmadi.network.RecoverIdentityResponse
 import gamalprojects.autosavecontactscrm.akramalahmadi.network.SubscriptionActivateRequest
 import gamalprojects.autosavecontactscrm.akramalahmadi.network.SubscriptionApiResponse
 import gamalprojects.autosavecontactscrm.akramalahmadi.network.SubscriptionApiService
@@ -106,6 +108,12 @@ sealed class MigrationBindingResult {
         val generatedRecoverySecret: String?
     ) : MigrationBindingResult()
 
+    data class AccountAlreadyExists(
+        val reason: String,
+        val accountId: String,
+        val recoveryData: RecoverIdentityResponse? = null
+    ) : MigrationBindingResult()
+
     data class Failed(val reason: String) : MigrationBindingResult()
 }
 
@@ -119,7 +127,8 @@ sealed class StartupAccountBindingResult {
 
     data class AccountAlreadyExists(
         val reason: String,
-        val accountId: String
+        val accountId: String,
+        val recoveryData: RecoverIdentityResponse? = null
     ) : StartupAccountBindingResult()
 
     data class DeferredOffline(
@@ -293,7 +302,7 @@ class SubscriptionRepository(
         const val MSG_ACCOUNT_MISMATCH_DATABASE =
             "رقم الجوال المدخل غير مطابق للمسجل في قاعدة البيانات."
         const val MSG_ACCOUNT_ALREADY_EXISTS =
-            "رقم الجوال هذا مسجل مسبقاً لحساب آخر في قاعدة البيانات. إذا كان هذا حسابك، يرجى استخدام «استعادة الحساب» برمز الاستعادة الخاص بك."
+            "رقم الجوال هذا مستخدم مسبقاً لحساب آخر في قاعدة البيانات. أدخل الرمز السري (رمز الاستعادة) لاستعادة حسابك."
         const val MSG_REQUIRE_ONLINE_TO_VERIFY_ACCOUNT =
             "يتعذر التحقق من رقم الجوال حالياً. يرجى الاتصال بالإنترنت والمحاولة مجدداً للتأكد من عدم ارتباطه بحساب آخر."
         const val MSG_OFFLINE_DEFERRED_ENTRY =
@@ -3351,6 +3360,29 @@ class SubscriptionRepository(
             accountStatus = profile.accountStatus,
             restoreCount = profile.restoreCount
         )
+        when (
+            val duplicateCheck = checkRemoteAccountDuplicate(
+                api = api,
+                authHeader = authHeader,
+                apiKeyHeader = apiKeyHeader,
+                email = acctFields.email,
+                phone = acctFields.phone ?: parsed.accountId,
+                snapshot = snapshot,
+                localUserIds = setOf(snapshot.userId, profile.userId, profile.currentUserId)
+            )
+        ) {
+            is RemoteDuplicateCheckResult.Duplicate -> {
+                return@withContext MigrationBindingResult.AccountAlreadyExists(
+                    reason = duplicateCheck.reason,
+                    accountId = parsed.accountId,
+                    recoveryData = duplicateCheck.recoveryData
+                )
+            }
+            RemoteDuplicateCheckResult.NetworkUnavailable -> {
+                return@withContext MigrationBindingResult.Failed(MSG_REQUIRE_ONLINE_TO_VERIFY_ACCOUNT)
+            }
+            RemoteDuplicateCheckResult.NotDuplicate -> Unit
+        }
         val timing = computeSubscriptionTimingTelemetry(
             userId = snapshot.userId,
             activeCode = activeCodeKey,
@@ -3419,8 +3451,9 @@ class SubscriptionRepository(
                     treatAccountExistsFlagAsConflict = false
                 )
             ) {
-                return@withContext MigrationBindingResult.Failed(
-                    body.resolvedErrorMessage().ifBlank { MSG_ACCOUNT_ALREADY_EXISTS }
+                return@withContext MigrationBindingResult.AccountAlreadyExists(
+                    reason = body.resolvedErrorMessage().ifBlank { MSG_ACCOUNT_ALREADY_EXISTS },
+                    accountId = parsed.accountId
                 )
             }
             val serverConfirmed = body.success == true ||
@@ -3487,6 +3520,94 @@ class SubscriptionRepository(
             accountType = parsed.accountType,
             generatedRecoverySecret = secret
         )
+    }
+
+    private sealed class RemoteDuplicateCheckResult {
+        data object NotDuplicate : RemoteDuplicateCheckResult()
+        data class Duplicate(
+            val reason: String,
+            val recoveryData: RecoverIdentityResponse?
+        ) : RemoteDuplicateCheckResult()
+        data object NetworkUnavailable : RemoteDuplicateCheckResult()
+    }
+
+    private suspend fun checkRemoteAccountDuplicate(
+        api: SubscriptionApiService,
+        authHeader: String?,
+        apiKeyHeader: String?,
+        email: String?,
+        phone: String?,
+        snapshot: UserNetworkSnapshot,
+        localUserIds: Set<String>
+    ): RemoteDuplicateCheckResult {
+        return try {
+            val resp = api.recoverIdentity(
+                authorization = authHeader,
+                apiKey = apiKeyHeader,
+                request = RecoverIdentityRequest(
+                    email = email?.trim()?.lowercase()?.takeIf { it.isNotBlank() },
+                    phone = phone?.trim()?.takeIf { it.isNotBlank() },
+                    currentUserId = snapshot.userId,
+                    androidId = snapshot.androidId,
+                    installUuid = snapshot.installUuid,
+                    deviceModel = snapshot.deviceModel,
+                    osVersion = snapshot.osVersion,
+                    publicIp = snapshot.publicIp.takeIf { it.isNotBlank() },
+                    localIp = snapshot.localIp,
+                    networkType = snapshot.networkType
+                )
+            )
+            when {
+                resp.isSuccessful -> {
+                    val body = resp.body() ?: return RemoteDuplicateCheckResult.NotDuplicate
+                    if (!body.found) {
+                        return RemoteDuplicateCheckResult.NotDuplicate
+                    }
+                    val remoteOldUserId = body.oldUserId?.trim().orEmpty()
+                    val belongsToCurrentDevice = (remoteOldUserId.isNotBlank() && remoteOldUserId in localUserIds) ||
+                        body.message.contains("مرتبط بالحساب بالفعل") ||
+                        body.message.contains("لا حاجة للاستعادة")
+                    if (belongsToCurrentDevice) {
+                        RemoteDuplicateCheckResult.NotDuplicate
+                    } else {
+                        RemoteDuplicateCheckResult.Duplicate(
+                            reason = MSG_ACCOUNT_ALREADY_EXISTS,
+                            recoveryData = body
+                        )
+                    }
+                }
+                resp.code() == 409 -> {
+                    val errStr = resp.errorBody()?.string()
+                    RemoteDuplicateCheckResult.Duplicate(
+                        reason = extractErrorMessage(errStr) ?: MSG_ACCOUNT_ALREADY_EXISTS,
+                        recoveryData = null
+                    )
+                }
+                resp.code() == 404 || resp.code() == 405 -> {
+                    // Fallback to connectAndSyncUser if deployment returns 404 for unknown phone or omits route.
+                    RemoteDuplicateCheckResult.NotDuplicate
+                }
+                resp.code() in listOf(400, 403, 422) -> {
+                    val errStr = resp.errorBody()?.string()
+                    val parsedErr = SubscriptionApiResponse.parseErrorPayload(errStr)
+                    if (parsedErr?.isExplicitConflictResponse() == true ||
+                        parsedErr?.resolvedAccountExistsFlag() == true
+                    ) {
+                        RemoteDuplicateCheckResult.Duplicate(
+                            reason = extractErrorMessage(errStr) ?: MSG_ACCOUNT_ALREADY_EXISTS,
+                            recoveryData = null
+                        )
+                    } else {
+                        RemoteDuplicateCheckResult.NotDuplicate
+                    }
+                }
+                else -> RemoteDuplicateCheckResult.NetworkUnavailable
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            RemoteDuplicateCheckResult.NetworkUnavailable
+        }
     }
 
     suspend fun syncBoundAccountPrefFromProfile(context: Context): String? = withContext(Dispatchers.IO) {
@@ -3589,6 +3710,32 @@ class SubscriptionRepository(
             accountStatus = profile.accountStatus,
             restoreCount = profile.restoreCount
         )
+        when (
+            val duplicateCheck = checkRemoteAccountDuplicate(
+                api = api,
+                authHeader = authHeader,
+                apiKeyHeader = apiKeyHeader,
+                email = acctFields.email,
+                phone = acctFields.phone ?: parsed.accountId,
+                snapshot = snapshot,
+                localUserIds = setOf(snapshot.userId, profile.userId, profile.currentUserId)
+            )
+        ) {
+            is RemoteDuplicateCheckResult.Duplicate -> {
+                return@withContext StartupAccountBindingResult.AccountAlreadyExists(
+                    reason = duplicateCheck.reason,
+                    accountId = parsed.accountId,
+                    recoveryData = duplicateCheck.recoveryData
+                )
+            }
+            RemoteDuplicateCheckResult.NetworkUnavailable -> {
+                return@withContext StartupAccountBindingResult.DeferredOffline(
+                    reason = MSG_OFFLINE_DEFERRED_ENTRY,
+                    accountId = parsed.accountId
+                )
+            }
+            RemoteDuplicateCheckResult.NotDuplicate -> Unit
+        }
         val timing = computeSubscriptionTimingTelemetry(
             userId = snapshot.userId,
             activeCode = activeCodeKey,

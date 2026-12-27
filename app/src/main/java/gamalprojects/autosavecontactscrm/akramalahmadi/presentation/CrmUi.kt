@@ -116,10 +116,13 @@ fun AutoSaveCrmApp(
                 val needsMigrationPrompt by subscriptionViewModel.needsAccountMigrationPrompt.collectAsStateWithLifecycle()
                 val isSubmittingMigration by subscriptionViewModel.isSubmittingMigration.collectAsStateWithLifecycle()
                 val migrationError by subscriptionViewModel.migrationError.collectAsStateWithLifecycle()
+                val migrationConflictDetected by subscriptionViewModel.migrationConflictDetected.collectAsStateWithLifecycle()
                 val shouldShowStartupAccountPrompt by subscriptionViewModel.shouldShowStartupAccountPrompt.collectAsStateWithLifecycle()
                 val isSubmittingStartupAccount by subscriptionViewModel.isSubmittingStartupAccount.collectAsStateWithLifecycle()
                 val startupAccountError by subscriptionViewModel.startupAccountError.collectAsStateWithLifecycle()
                 val startupAccountConflictDetected by subscriptionViewModel.startupAccountConflictDetected.collectAsStateWithLifecycle()
+                val pendingRecoveryPrefillPhone by subscriptionViewModel.pendingRecoveryPrefillPhone.collectAsStateWithLifecycle()
+                val pendingRecoveryChallenge by subscriptionViewModel.pendingRecoveryChallenge.collectAsStateWithLifecycle()
 
                 // Auto-lock immediately if 100 free contacts are reached or subscription expires/is revoked
                 LaunchedEffect(hasAppAccess, currentScreen) {
@@ -207,6 +210,9 @@ fun AutoSaveCrmApp(
                     Screen.IDENTITY_RECOVERY if !hasAppAccess -> {
                         IdentityRecoveryScreen(
                             showTopBar = true,
+                            prefillPhone = pendingRecoveryPrefillPhone,
+                            initialChallenge = pendingRecoveryChallenge,
+                            onInitialHandoffConsumed = { subscriptionViewModel.consumePendingRecoveryHandoff() },
                             onSuccess = { oldUserId ->
                                 Toast.makeText(
                                     context,
@@ -250,7 +256,25 @@ fun AutoSaveCrmApp(
                         errorMessage = migrationError,
                         isSubmitting = isSubmittingMigration,
                         onInputChanged = { subscriptionViewModel.clearMigrationError() },
-                        onSubmit = { input -> subscriptionViewModel.submitExistingUserMigration(input) }
+                        showRecoveryAction = migrationConflictDetected,
+                        onNavigateToRecovery = {
+                            subscriptionViewModel.prepareRecoveryHandoffFromConflict()
+                            subscriptionViewModel.clearMigrationError()
+                            viewModel.navigateTo(Screen.IDENTITY_RECOVERY)
+                        },
+                        onSubmit = { input ->
+                            subscriptionViewModel.submitExistingUserMigration(
+                                accountInput = input,
+                                onAccountAlreadyExists = { reason, _ ->
+                                    Toast.makeText(
+                                        context,
+                                        trText(appLanguage, reason, "Phone number already in use. Enter your secret recovery code."),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    viewModel.navigateTo(Screen.IDENTITY_RECOVERY)
+                                }
+                            )
+                        }
                     )
                 } else if (shouldShowStartupAccountPrompt &&
                     currentScreen != Screen.SPLASH &&
@@ -277,6 +301,14 @@ fun AutoSaveCrmApp(
                                         ),
                                         Toast.LENGTH_LONG
                                     ).show()
+                                },
+                                onAccountAlreadyExists = { reason, _ ->
+                                    Toast.makeText(
+                                        context,
+                                        trText(appLanguage, reason, "Phone number already in use. Enter your secret recovery code."),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    viewModel.navigateTo(Screen.IDENTITY_RECOVERY)
                                 }
                             ) { synced ->
                                 Toast.makeText(
@@ -295,6 +327,7 @@ fun AutoSaveCrmApp(
                         onDismissForever = { subscriptionViewModel.dismissStartupAccountPromptForever() },
                         showRecoveryAction = startupAccountConflictDetected,
                         onNavigateToRecovery = {
+                            subscriptionViewModel.prepareRecoveryHandoffFromConflict()
                             subscriptionViewModel.clearStartupAccountError()
                             viewModel.navigateTo(Screen.IDENTITY_RECOVERY)
                         }
@@ -775,9 +808,15 @@ fun AppNavigationDrawer(
                         onReactivated = { viewModel.navigateTo(Screen.DASHBOARD) }
                     )
                     */
-                    Screen.IDENTITY_RECOVERY -> IdentityRecoveryScreen(
-                        showTopBar = false,
-                        onSuccess = { oldUserId ->
+                    Screen.IDENTITY_RECOVERY -> {
+                        val pendingRecoveryPrefillPhone by subscriptionViewModel.pendingRecoveryPrefillPhone.collectAsStateWithLifecycle()
+                        val pendingRecoveryChallenge by subscriptionViewModel.pendingRecoveryChallenge.collectAsStateWithLifecycle()
+                        IdentityRecoveryScreen(
+                            showTopBar = false,
+                            prefillPhone = pendingRecoveryPrefillPhone,
+                            initialChallenge = pendingRecoveryChallenge,
+                            onInitialHandoffConsumed = { subscriptionViewModel.consumePendingRecoveryHandoff() },
+                            onSuccess = { oldUserId ->
                             Toast.makeText(
                                 context,
                                 trText(appLanguage, "تم استعادة هويتك: $oldUserId", "Identity restored: $oldUserId"),
@@ -791,6 +830,7 @@ fun AppNavigationDrawer(
                             viewModel.navigateTo(Screen.SETTINGS)
                         }
                     )
+                    }
                     else -> {}
                 }
             }
@@ -850,6 +890,8 @@ fun DashboardScreen(
     val w4bNotifEnabled by viewModel.whatsAppBusinessNotifEnabled.collectAsStateWithLifecycle()
     val callNotifEnabled by viewModel.callNotifEnabled.collectAsStateWithLifecycle()
     val smsNotifEnabled by viewModel.smsNotifEnabled.collectAsStateWithLifecycle()
+    val accessibilityGranted by viewModel.accessibilityGranted.collectAsStateWithLifecycle()
+    val scrollCaptureEnabled by viewModel.scrollCaptureEnabled.collectAsStateWithLifecycle()
 
     LaunchedEffect(key1 = true) {
         viewModel.checkAllPermissionStates()
@@ -1139,6 +1181,19 @@ fun DashboardScreen(
                         },
                         isActive = smsNotifActive,
                         isManuallyPaused = !smsNotifEnabled && notifGranted,
+                        onClick = goToPermissions
+                    )
+                    Divider(modifier = Modifier.padding(vertical = 8.dp))
+                    val scrollCaptureActive = accessibilityGranted && scrollCaptureEnabled
+                    IntegrationStatusItemRow(
+                        title = tr("الحفظ أثناء التمرير (واتساب والأعمال)", "Scroll Capture (WhatsApp)"),
+                        statusText = when {
+                            scrollCaptureActive -> tr("مفعل ومستقر", "Active & Ready")
+                            accessibilityGranted && !scrollCaptureEnabled -> tr("متوقف يدوياً", "Paused Manually")
+                            else -> tr("اختياري — يحتاج تفعيل", "Optional — Needs Activation")
+                        },
+                        isActive = scrollCaptureActive,
+                        isManuallyPaused = accessibilityGranted && !scrollCaptureEnabled,
                         onClick = goToPermissions
                     )
                 }
@@ -2153,6 +2208,11 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
     val w4bNotifEnabled by viewModel.whatsAppBusinessNotifEnabled.collectAsStateWithLifecycle()
     val callNotifEnabled by viewModel.callNotifEnabled.collectAsStateWithLifecycle()
     val smsNotifEnabled by viewModel.smsNotifEnabled.collectAsStateWithLifecycle()
+    val accessibilityGranted by viewModel.accessibilityGranted.collectAsStateWithLifecycle()
+    val scrollCaptureEnabled by viewModel.scrollCaptureEnabled.collectAsStateWithLifecycle()
+    val waAccessEnabled by viewModel.whatsAppAccessEnabled.collectAsStateWithLifecycle()
+    val w4bAccessEnabled by viewModel.whatsAppBusinessAccessEnabled.collectAsStateWithLifecycle()
+    var showAccessibilityDisclosure by remember { mutableStateOf(false) }
 
     // Setup permission launcher
     val launcher = rememberLauncherForActivityResult(
@@ -2454,6 +2514,197 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
                 }
             }
         }
+
+        // Scroll-capture Accessibility Service section (optional, strictly scoped to WhatsApp & WhatsApp Business)
+        item {
+            Column(modifier = Modifier.padding(top = 4.dp)) {
+                Text(
+                    text = "الحفظ أثناء التمرير داخل واتساب (اختياري)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "يلتقط أرقام العملاء غير المحفوظة أثناء تمرير قوائم المحادثات أو أعضاء المجموعات داخل واتساب وواتساب الأعمال فقط.",
+                    fontSize = 11.sp,
+                    color = Color.Gray
+                )
+            }
+        }
+
+        item {
+            val isScrollActive = accessibilityGranted && scrollCaptureEnabled
+            val statusColor = when {
+                isScrollActive -> Color(0xFF10B981)
+                accessibilityGranted && !scrollCaptureEnabled -> Color(0xFF64748B)
+                else -> Color(0xFFF59E0B)
+            }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("scroll_capture_card")
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "خدمة الحفظ أثناء التمرير",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                text = when {
+                                    isScrollActive -> "مفعّلة وتعمل داخل واتساب وواتساب الأعمال فقط"
+                                    accessibilityGranted && !scrollCaptureEnabled -> "الصلاحية مفعّلة — التمرير متوقف مؤقتاً"
+                                    else -> "غير مفعّلة من إعدادات إمكانية الوصول بالنظام"
+                                },
+                                fontSize = 11.sp,
+                                color = statusColor,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = scrollCaptureEnabled,
+                            onCheckedChange = { viewModel.toggleScrollCaptureMaster() },
+                            modifier = Modifier.testTag("switch_scroll_capture_master")
+                        )
+                    }
+
+                    Divider()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "التمرير في واتساب (WhatsApp)",
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = waAccessEnabled,
+                            onCheckedChange = { viewModel.toggleWhatsAppAccessMonitoring() },
+                            enabled = scrollCaptureEnabled,
+                            modifier = Modifier.testTag("switch_whatsapp_access")
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "التمرير في واتساب الأعمال (Business)",
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = w4bAccessEnabled,
+                            onCheckedChange = { viewModel.toggleWhatsAppBusinessAccessMonitoring() },
+                            enabled = scrollCaptureEnabled,
+                            modifier = Modifier.testTag("switch_whatsapp_business_access")
+                        )
+                    }
+
+                    Button(
+                        onClick = { showAccessibilityDisclosure = true },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_enable_accessibility_scroll")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SettingsAccessibility,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (accessibilityGranted) {
+                                "إدارة صلاحية إمكانية الوصول"
+                            } else {
+                                "تفعيل الحفظ أثناء التمرير"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAccessibilityDisclosure) {
+        AlertDialog(
+            onDismissRequest = { showAccessibilityDisclosure = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.SettingsAccessibility,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = "تفعيل الحفظ أثناء التمرير",
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "• تعمل هذه الخدمة حصراً داخل واتساب وواتساب الأعمال فقط لالتقاط وحفظ أرقام الهواتف غير المحفوظة الظاهرة على الشاشة أثناء التمرير.",
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = "• لا تصل الخدمة إلى أي تطبيقات أخرى أو كلمات مرور، ولا تقوم بأي نقرات أو إيماءات نيابةً عنك.",
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = "• تنبيه مهم: على أندرويد 13 فأحدث قد يظهر خيار الإعدادات مقيداً؛ افتح (معلومات التطبيق ← القائمة ⋮ ← السماح بالإعدادات المقيدة) ثم عد لتفعيل «الحفظ أثناء التمرير (الأحمدي)».",
+                        fontSize = 12.sp,
+                        color = Color(0xFFF59E0B)
+                    )
+                    Text(
+                        text = "• كما قد يظهر تحذير من Play Protect عند التثبيت من خارج متجر Google Play.",
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showAccessibilityDisclosure = false
+                        PermissionManager.openAccessibilitySettings(context)
+                    },
+                    modifier = Modifier.testTag("btn_confirm_open_accessibility")
+                ) {
+                    Text("موافق وفتح الإعدادات")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showAccessibilityDisclosure = false },
+                    modifier = Modifier.testTag("btn_cancel_accessibility_disclosure")
+                ) {
+                    Text("إلغاء")
+                }
+            }
+        )
     }
 }
 
@@ -3172,6 +3423,14 @@ fun SettingsScreen(
                                     ),
                                     Toast.LENGTH_LONG
                                 ).show()
+                            },
+                            onAccountAlreadyExists = { reason, _ ->
+                                Toast.makeText(
+                                    context,
+                                    trText(appLanguage, reason, "Phone number already in use. Enter your secret recovery code."),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                viewModel.navigateTo(Screen.IDENTITY_RECOVERY)
                             }
                         ) { synced ->
                             Toast.makeText(
@@ -3189,6 +3448,7 @@ fun SettingsScreen(
                     },
                     showRecoveryAction = startupAccountConflictDetected,
                     onNavigateToRecovery = {
+                        subscriptionViewModel.prepareRecoveryHandoffFromConflict()
                         subscriptionViewModel.clearStartupAccountError()
                         viewModel.navigateTo(Screen.IDENTITY_RECOVERY)
                     },

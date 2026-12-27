@@ -76,58 +76,84 @@ class IdentityRecoveryViewModel @JvmOverloads constructor(
                 localIp = snapshot.localIp,
                 networkType = snapshot.networkType
             ).onSuccess { response ->
-                val serverStatus = response.accountStatus?.trim()?.lowercase()
-                val confirmExpMillis = normalizeEpochMillis(response.confirmExpiresAt)
-                val now = timeProvider.wallClock()
-                val serverHashRaw = response.resolvedRecoverySecretHash()
-                val sanitizedServerHash = SubscriptionConstants.sanitizeRecoverySecretHash(serverHashRaw)
-                val hasRecoveryFlag = response.resolvedHasRecoveryCode()
-
-                when {
-                    !response.found -> {
-                        _state.value = RecoveryState.NotFound(
-                            response.message.ifBlank { "لم يتم العثور على حساب مرتبط بهذه البيانات" }
-                        )
-                    }
-                    response.oldUserId.isNullOrBlank() -> {
-                        _state.value = RecoveryState.NotFound(
-                            response.message.ifBlank { "الحساب موجود لكن لا يوجد معرف قديم" }
-                        )
-                    }
-                    response.confirmToken.isNullOrBlank() -> {
-                        _state.value = RecoveryState.Error(
-                            response.message.ifBlank { "رمز التحقق مفقود من الخادم — تعذر المتابعة لحماية الحساب" }
-                        )
-                    }
-                    confirmExpMillis != null && now >= confirmExpMillis -> {
-                        _state.value = RecoveryState.Error("انتهت صلاحية جلسة التحقق — أعد البحث مرة أخرى")
-                    }
-                    serverStatus in setOf("suspended", "revoked", "blocked", "banned", "disabled") -> {
-                        _state.value = RecoveryState.Error(
-                            "الحساب موقوف حالياً ولا يمكن استعادته تلقائياً — يرجى التواصل مع الإدارة"
-                        )
-                    }
-                    hasRecoveryFlag == false -> {
-                        _state.value = RecoveryState.Error(
-                            "لا يتوفر كود استعادة مسجّل لهذا الحساب في قاعدة البيانات — يرجى التواصل مع الإدارة"
-                        )
-                    }
-                    serverHashRaw != null && !SubscriptionConstants.isSha256HexHash(sanitizedServerHash) -> {
-                        _state.value = RecoveryState.Error(
-                            "بيانات كود الاستعادة المستلمة من قاعدة البيانات غير صالحة — تم إيقاف الاستعادة لحماية الحساب"
-                        )
-                    }
-                    else -> {
-                        _state.value = RecoveryState.RequireRecoveryCode(
-                            data = response,
-                            codeError = null,
-                            remainingAttempts = RecoveryState.MAX_RECOVERY_ATTEMPTS
-                        )
-                    }
-                }
+                applyFoundIdentityResponse(response)
             }.onFailure { error ->
                 _state.value = RecoveryState.Error(
                     error.message?.takeIf { it.isNotBlank() } ?: "فشل الاتصال بالخادم"
+                )
+            }
+        }
+    }
+
+    /**
+     * يُستخدم عند اكتشاف رقم جوال مكرر أثناء التسجيل للانتقال مباشرةً إلى خطوة إدخال الرمز السري
+     * دون إعادة كتابة رقم الجوال أو إرسال طلب بحث مكرر إذا كانت بيانات التحقق متوفرة.
+     */
+    fun prepareFromConflict(phone: String?, existingChallenge: RecoverIdentityResponse?) {
+        val cleanPhone = phone?.trim()?.takeIf { it.isNotBlank() }
+        if (existingChallenge != null && existingChallenge.found) {
+            val confirmExpMillis = normalizeEpochMillis(existingChallenge.confirmExpiresAt)
+            val now = timeProvider.wallClock()
+            val canReuseChallenge = !existingChallenge.oldUserId.isNullOrBlank() &&
+                !existingChallenge.confirmToken.isNullOrBlank() &&
+                (confirmExpMillis == null || now < confirmExpMillis)
+            if (canReuseChallenge) {
+                applyFoundIdentityResponse(existingChallenge)
+                return
+            }
+        }
+        if (cleanPhone != null && _state.value is RecoveryState.Idle) {
+            searchOldIdentity(email = null, phone = cleanPhone)
+        }
+    }
+
+    private fun applyFoundIdentityResponse(response: RecoverIdentityResponse) {
+        val serverStatus = response.accountStatus?.trim()?.lowercase()
+        val confirmExpMillis = normalizeEpochMillis(response.confirmExpiresAt)
+        val now = timeProvider.wallClock()
+        val serverHashRaw = response.resolvedRecoverySecretHash()
+        val sanitizedServerHash = SubscriptionConstants.sanitizeRecoverySecretHash(serverHashRaw)
+        val hasRecoveryFlag = response.resolvedHasRecoveryCode()
+
+        when {
+            !response.found -> {
+                _state.value = RecoveryState.NotFound(
+                    response.message.ifBlank { "لم يتم العثور على حساب مرتبط بهذه البيانات" }
+                )
+            }
+            response.oldUserId.isNullOrBlank() -> {
+                _state.value = RecoveryState.NotFound(
+                    response.message.ifBlank { "الحساب موجود لكن لا يوجد معرف قديم" }
+                )
+            }
+            response.confirmToken.isNullOrBlank() -> {
+                _state.value = RecoveryState.Error(
+                    response.message.ifBlank { "رمز التحقق مفقود من الخادم — تعذر المتابعة لحماية الحساب" }
+                )
+            }
+            confirmExpMillis != null && now >= confirmExpMillis -> {
+                _state.value = RecoveryState.Error("انتهت صلاحية جلسة التحقق — أعد البحث مرة أخرى")
+            }
+            serverStatus in setOf("suspended", "revoked", "blocked", "banned", "disabled") -> {
+                _state.value = RecoveryState.Error(
+                    "الحساب موقوف حالياً ولا يمكن استعادته تلقائياً — يرجى التواصل مع الإدارة"
+                )
+            }
+            hasRecoveryFlag == false -> {
+                _state.value = RecoveryState.Error(
+                    "لا يتوفر كود استعادة مسجّل لهذا الحساب في قاعدة البيانات — يرجى التواصل مع الإدارة"
+                )
+            }
+            serverHashRaw != null && !SubscriptionConstants.isSha256HexHash(sanitizedServerHash) -> {
+                _state.value = RecoveryState.Error(
+                    "بيانات كود الاستعادة المستلمة من قاعدة البيانات غير صالحة — تم إيقاف الاستعادة لحماية الحساب"
+                )
+            }
+            else -> {
+                _state.value = RecoveryState.RequireRecoveryCode(
+                    data = response,
+                    codeError = null,
+                    remainingAttempts = RecoveryState.MAX_RECOVERY_ATTEMPTS
                 )
             }
         }
