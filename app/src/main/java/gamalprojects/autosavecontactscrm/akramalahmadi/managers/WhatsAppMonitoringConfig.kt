@@ -107,19 +107,13 @@ object WhatsAppMonitoringConfig {
     // --- Combined OS Permission + Per-App Enable Helpers ---
 
     fun isWhatsAppAnyChannelActive(context: Context): Boolean {
-        val notifOk = PermissionManager.isNotificationListenerEnabled(context) &&
+        return PermissionManager.isNotificationListenerEnabled(context) &&
             isWhatsAppNotificationMonitoringEnabled(context)
-        val accessOk = PermissionManager.isAccessibilityServiceEnabled(context) &&
-            isWhatsAppAccessibilityMonitoringEnabled(context)
-        return notifOk || accessOk
     }
 
     fun isWhatsAppBusinessAnyChannelActive(context: Context): Boolean {
-        val notifOk = PermissionManager.isNotificationListenerEnabled(context) &&
+        return PermissionManager.isNotificationListenerEnabled(context) &&
             isWhatsAppBusinessNotificationMonitoringEnabled(context)
-        val accessOk = PermissionManager.isAccessibilityServiceEnabled(context) &&
-            isWhatsAppBusinessAccessibilityMonitoringEnabled(context)
-        return notifOk || accessOk
     }
 
     /**

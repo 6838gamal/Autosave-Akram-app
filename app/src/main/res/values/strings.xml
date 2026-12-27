@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">الأحمدي</string>
+    <string name="app_name">حفظ جهات الاتصال| الأحمدي</string>
     <string name="brand_logo_desc">شعار التطبيق</string>
     
     <!-- Screen Titles -->
@@ -31,11 +31,8 @@
 
     <!-- Permissions Explanations -->
     <string name="perm_desc_contacts">حفظ جهات الاتصال مباشرة داخل دليل الهاتف وربطها بالأسماء التلقائية.</string>
-    <string name="perm_desc_calls">رصد المكالمات الواردة والصادرة لاستخراج جهات الاتصال غير المسجلة تلقائياً.</string>
-    <string name="perm_desc_sms">قراءة الرسائل النصية القصيرة المستلمة وحفظ أرقام المرسلين مجهولي الهوية.</string>
-    <string name="perm_desc_notification_listener">رصد إشعارات تطبيق WhatsApp لحفظ الأرقام الجديدة تلقائياً بدون تكلفة أو عناء.</string>
-    <string name="perm_desc_accessibility">مراقبة نوافذ التطبيق الذكية لضمان أعلى دقة في التقاط الأرقام من واجهات المحادثات والاتصال.</string>
-    <string name="perm_desc_battery">استبعاد التطبيق من تحسين استهلاك البطارية لضمان استقرار العمل في الخلفية بدون توقف بعد قفل الهاتف.</string>
+    <string name="perm_desc_calls">فرز المكالمات الواردة بشكل آمن لاستخراج وحفظ جهات الاتصال غير المسجلة تلقائياً.</string>
+    <string name="perm_desc_notification_listener">رصد إشعارات تطبيق واتساب وواتساب الأعمال لحفظ الأرقام الجديدة تلقائياً.</string>
 
     <!-- Settings Items -->
     <string name="setting_theme">مظهر التطبيق</string>

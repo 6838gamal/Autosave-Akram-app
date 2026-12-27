@@ -7,6 +7,7 @@ import android.os.Parcelable
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import androidx.annotation.Keep
 import gamalprojects.autosavecontactscrm.akramalahmadi.database.AppDatabase
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.ContactsManager
@@ -16,6 +17,8 @@ import gamalprojects.autosavecontactscrm.akramalahmadi.managers.WhatsAppMonitori
 import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.ContactsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
@@ -24,44 +27,57 @@ internal data class ExtractedNotificationContact(
     val pushName: String? = null
 )
 
+@Keep
 class NotificationListenerServiceImpl : NotificationListenerService() {
 
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     internal lateinit var repo: ContactsRepository
     private val recentlyProcessed = ConcurrentHashMap<String, Long>()
 
     override fun onCreate() {
         super.onCreate()
-        val db = AppDatabase.getDatabase(this)
-        repo = ContactsRepository(db)
-        Log.d("NotificationListener", "Notification Listener Service Created")
-        AutoSaveForegroundService.startIfEnabled(applicationContext)
+        try {
+            val db = AppDatabase.getDatabase(applicationContext)
+            repo = ContactsRepository(db)
+            Log.d("NotificationListener", "Notification Listener Service Created")
+            AutoSaveForegroundService.startIfEnabled(applicationContext)
+        } catch (t: Throwable) {
+            Log.e("NotificationListener", "Error initializing NotificationListenerServiceImpl: ${t.message}", t)
+        }
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        Log.d("NotificationListener", "Notification Listener Connected")
-        AutoSaveForegroundService.startIfEnabled(applicationContext)
+        try {
+            Log.d("NotificationListener", "Notification Listener Connected")
+            AutoSaveForegroundService.startIfEnabled(applicationContext)
+        } catch (t: Throwable) {
+            Log.e("NotificationListener", "Error on listener connected: ${t.message}", t)
+        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        val packageName = sbn.packageName ?: return
-        val extras = sbn.notification.extras ?: return
-        val isGroup = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false) ||
-            !extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE).isNullOrBlank()
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
-        val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
-        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
-        val senderHint = extractSenderHintFromMessagingStyle(extras)
-        processNotificationContent(
-            packageName = packageName,
-            title = title,
-            text = text,
-            subText = subText,
-            senderHint = senderHint,
-            isGroupConversation = isGroup
-        )
+        try {
+            val packageName = sbn.packageName ?: return
+            val extras = sbn.notification?.extras ?: return
+            val isGroup = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false) ||
+                !extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE).isNullOrBlank()
+            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+            val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
+            val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
+            val senderHint = extractSenderHintFromMessagingStyle(extras)
+            processNotificationContent(
+                packageName = packageName,
+                title = title,
+                text = text,
+                subText = subText,
+                senderHint = senderHint,
+                isGroupConversation = isGroup
+            )
+        } catch (t: Throwable) {
+            Log.e("NotificationListener", "Error processing posted notification: ${t.message}", t)
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -202,13 +218,20 @@ class NotificationListenerServiceImpl : NotificationListenerService() {
                 }
                 Log.d("NotificationListener", "Found $sourceLabel phone number to parse: ${target.phoneNumber}, pushName=${target.pushName}")
                 scope.launch {
-                    repo.processNewConnection(
-                        applicationContext,
-                        target.phoneNumber,
-                        sourceLabel,
-                        "رسالة $sourceLabel: ${text.take(60)}",
-                        pushName = target.pushName
-                    )
+                    try {
+                        if (!::repo.isInitialized) {
+                            repo = ContactsRepository(AppDatabase.getDatabase(applicationContext))
+                        }
+                        repo.processNewConnection(
+                            applicationContext,
+                            target.phoneNumber,
+                            sourceLabel,
+                            "رسالة $sourceLabel: ${text.take(60)}",
+                            pushName = target.pushName
+                        )
+                    } catch (t: Throwable) {
+                        Log.e("NotificationListener", "Failed to persist contact from notification: ${t.message}", t)
+                    }
                 }
             }
         } else {
@@ -218,6 +241,16 @@ class NotificationListenerServiceImpl : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         // Not used
+    }
+
+    override fun onDestroy() {
+        try {
+            scope.cancel()
+        } catch (t: Throwable) {
+            Log.e("NotificationListener", "Error cancelling scope on destroy: ${t.message}", t)
+        }
+        Log.d("NotificationListener", "Notification Listener Service Destroyed")
+        super.onDestroy()
     }
 
     companion object {

@@ -2,21 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Permissions required by the app -->
+    <!-- Safe, minimal permissions required by the app -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
-    <uses-permission android:name="android.permission.READ_CALL_LOG" />
-    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-    <uses-permission android:name="android.permission.RECEIVE_SMS" />
-    <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Mark telephony hardware as optional so ChromeOS/tablets are supported without lint error -->
     <uses-feature
@@ -70,7 +63,20 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Continuous background CRM monitoring for incoming calls, SMS, and WhatsApp notifications to automatically save new client contacts" />
+                android:value="Continuous background CRM monitoring for incoming calls via CallScreeningService and WhatsApp notifications to automatically save new client contacts" />
+        </service>
+
+        <!-- Safe Call Screening Service (alternative to READ_CALL_LOG / READ_PHONE_STATE) -->
+        <service
+            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.services.AutoSaveCallScreeningService"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="فرز المكالمات وحفظ العملاء (الأحمدي)"
+            android:permission="android.permission.BIND_SCREENING_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
         </service>
 
         <!-- Notification Listener Service for WhatsApp & WhatsApp Business -->
@@ -78,28 +84,12 @@
             android:name="gamalprojects.autosavecontactscrm.akramalahmadi.services.NotificationListenerServiceImpl"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
-            android:label="مراقبة إشعارات واتساب والأعمال (AutoSave)"
+            android:label="مراقبة إشعارات واتساب والأعمال (الأحمدي)"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
-        </service>
-
-        <!-- Accessibility Service crawler support -->
-        <service
-            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.services.ContactAccessibilityService"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:label="نظام التقاط الأرقام الذكي (AutoSave)"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
         </service>
 
         <!-- Silent hourly subscription plan refresh job -->
@@ -108,55 +98,6 @@
             android:enabled="true"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
-
-        <!-- Receivers -->
-        <receiver
-            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.receivers.BootReceiver"
-            android:enabled="true"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
-            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.receivers.ServiceRestartReceiver"
-            android:enabled="true"
-            android:exported="false"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round">
-            <intent-filter>
-                <action android:name="gamalprojects.autosavecontactscrm.akramalahmadi.ACTION_RESTART_MONITORING" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
-            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.receivers.CallReceiver"
-            android:enabled="true"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round">
-            <intent-filter>
-                <action android:name="android.intent.action.PHONE_STATE" />
-                <action android:name="android.intent.action.NEW_OUTGOING_CALL" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
-            android:name="gamalprojects.autosavecontactscrm.akramalahmadi.receivers.SmsReceiver"
-            android:enabled="true"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round"
-            android:permission="android.permission.BROADCAST_SMS">
-            <intent-filter android:priority="999">
-                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
-            </intent-filter>
-        </receiver>
 
         <!-- File Provider for report exports -->
         <provider

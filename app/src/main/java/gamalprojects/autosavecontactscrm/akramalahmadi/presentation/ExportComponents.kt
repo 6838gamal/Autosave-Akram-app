@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContactPage
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SaveAlt
@@ -757,7 +756,7 @@ private fun ExportAndShareOptionsPanel(
         }
     }
 
-    // 6. Multi-App Direct Share Options (WhatsApp, WhatsApp Business, Telegram, Gmail, Quick Text, Other Apps)
+    // 6. Multi-App Direct Share Options (WhatsApp, WhatsApp Business, Telegram, Quick Text, Other Apps)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(18.dp),
@@ -819,7 +818,6 @@ private fun ShareChannelsGrid(
         Triple(ShareChannel.WHATSAPP, Icons.AutoMirrored.Filled.Chat, Color(0xFF10B981)),
         Triple(ShareChannel.WHATSAPP_BUSINESS, Icons.Default.Storefront, Color(0xFF0284C7)),
         Triple(ShareChannel.TELEGRAM, Icons.AutoMirrored.Filled.Send, Color(0xFF0EA5E9)),
-        Triple(ShareChannel.GMAIL, Icons.Default.Email, Color(0xFFEF4444)),
         Triple(ShareChannel.WHATSAPP_TEXT, Icons.Default.Forum, Color(0xFF059669)),
         Triple(ShareChannel.SYSTEM_CHOOSER, Icons.Default.Share, Color(0xFF6366F1))
     )

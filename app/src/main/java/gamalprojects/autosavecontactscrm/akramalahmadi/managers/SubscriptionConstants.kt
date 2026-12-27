@@ -26,6 +26,8 @@ object SubscriptionConstants {
     // Support WhatsApp number in international digits format (no leading +)
     const val SUPPORT_WHATSAPP_PHONE = "967772920748"
     const val SUPPORT_WHATSAPP_DISPLAY = "+967 772 920 748"
+    const val UPDATES_WHATSAPP_CHANNEL_NAME = "اندرويد الاحمدي"
+    const val UPDATES_WHATSAPP_CHANNEL_URL = "https://whatsapp.com/channel/0029VaffVKAJJhzPYPfoE31g"
 
     const val ACCOUNT_TYPE_EMAIL = "email"
     const val ACCOUNT_TYPE_PHONE = "phone"
@@ -348,18 +350,18 @@ object SubscriptionConstants {
         remainingMinutes: Long
     ): String {
         val typeLabel = when (accountType) {
-            ACCOUNT_TYPE_EMAIL -> "بريد إلكتروني"
-            ACCOUNT_TYPE_PHONE -> "رقم هاتف"
-            ACCOUNT_TYPE_BOTH -> "بريد وهاتف"
-            else -> accountType
+            ACCOUNT_TYPE_PHONE -> "رقم الجوال"
+            else -> "رقم الجوال"
         }
         val displayUserId = newUserId.ifBlank { oldUserId }.trim()
         return buildString {
-            appendLine("مرحباً إدارة AutoSave Contacts CRM، أرجو تأكيد استعادة وتفعيل اشتراكي:")
+            appendLine("مرحباً إدارة حفظ جهات الاتصال| الأحمدي، أرجو تأكيد استعادة وتفعيل اشتراكي:")
             if (displayUserId.isNotBlank()) {
-                appendLine("• معرف المستخدم: $displayUserId")
+                appendLine("• معرف الحساب: $displayUserId")
             }
-            appendLine("• الحساب ($typeLabel): $accountId")
+            if (accountId.isNotBlank() && accountId != displayUserId) {
+                appendLine("• $typeLabel: $accountId")
+            }
             appendLine("• وقت الطلب: ${formatTimestamp(requestedAtMillis)}")
             appendLine("• الوقت المتبقي: ${formatRemainingTimeText(remainingMinutes, arabic = true)}")
         }.trim()
@@ -396,6 +398,20 @@ object SubscriptionConstants {
                 cm?.setPrimaryClip(ClipData.newPlainText("WhatsApp Recovery", "$SUPPORT_WHATSAPP_DISPLAY\n$message"))
                 false
             }
+        }
+    }
+
+    fun openUpdatesChannel(context: Context): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(UPDATES_WHATSAPP_CHANNEL_URL)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText(UPDATES_WHATSAPP_CHANNEL_NAME, UPDATES_WHATSAPP_CHANNEL_URL))
+            false
         }
     }
 }

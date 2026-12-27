@@ -28,7 +28,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
@@ -93,7 +92,6 @@ fun IdentityRecoveryScreen(
 
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var recoveryCode by remember { mutableStateOf("") }
     var notifiedOldUserId by remember { mutableStateOf<String?>(null) }
@@ -113,11 +111,11 @@ fun IdentityRecoveryScreen(
 
     val isBusy = state is RecoveryState.Loading || state is RecoveryState.Confirming
     val triggerSearch = {
-        if (!isBusy && (email.isNotBlank() || phone.isNotBlank())) {
+        if (!isBusy && phone.isNotBlank()) {
             recoveryCode = ""
             viewModel.searchOldIdentity(
-                email = email.trim().takeIf { it.isNotBlank() },
-                phone = phone.trim().takeIf { it.isNotBlank() }
+                email = null,
+                phone = phone.trim()
             )
         }
     }
@@ -171,8 +169,8 @@ fun IdentityRecoveryScreen(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = tr(
-                                        "الخطوة 1 من 2: أدخل البريد الإلكتروني أو رقم الجوال للتحقق من وجود حسابك في قاعدة البيانات.",
-                                        "Step 1 of 2: Enter your email or phone number to verify your account exists in the database."
+                                        "الخطوة 1 من 2: أدخل رقم الجوال للتحقق من وجود حسابك في قاعدة البيانات.",
+                                        "Step 1 of 2: Enter your phone number to verify your account exists in the database."
                                     ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -181,44 +179,6 @@ fun IdentityRecoveryScreen(
                         }
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                        OutlinedTextField(
-                            value = email,
-                            onValueChange = {
-                                email = it
-                                if (state is RecoveryState.Error || state is RecoveryState.NotFound) {
-                                    viewModel.reset()
-                                }
-                            },
-                            label = { Text(tr("البريد الإلكتروني", "Email Address")) },
-                            placeholder = { Text("user@example.com") },
-                            leadingIcon = { Icon(Icons.Filled.AlternateEmail, contentDescription = null) },
-                            trailingIcon = if (email.isNotBlank() && !isBusy) {
-                                {
-                                    IconButton(
-                                        onClick = { email = "" },
-                                        modifier = Modifier.size(48.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Close,
-                                            contentDescription = tr("مسح البريد", "Clear email")
-                                        )
-                                    }
-                                }
-                            } else null,
-                            singleLine = true,
-                            enabled = phone.isBlank() && !isBusy,
-                            textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Email,
-                                imeAction = ImeAction.Search
-                            ),
-                            keyboardActions = KeyboardActions(onSearch = { triggerSearch() }),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("identity_recovery_email_input")
-                        )
 
                         OutlinedTextField(
                             value = phone,
@@ -245,7 +205,7 @@ fun IdentityRecoveryScreen(
                                 }
                             } else null,
                             singleLine = true,
-                            enabled = email.isBlank() && !isBusy,
+                            enabled = !isBusy,
                             textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Phone,
@@ -260,7 +220,7 @@ fun IdentityRecoveryScreen(
 
                         Button(
                             onClick = triggerSearch,
-                            enabled = (email.isNotBlank() || phone.isNotBlank()) && !isBusy,
+                            enabled = phone.isNotBlank() && !isBusy,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -308,7 +268,6 @@ fun IdentityRecoveryScreen(
                 }
 
                 is RecoveryState.RequireRecoveryCode -> {
-                    val maskedEmail = maskEmail(s.data.boundEmail ?: email.trim().takeIf { it.isNotBlank() })
                     val maskedPhone = maskPhone(s.data.boundPhone ?: phone.trim().takeIf { it.isNotBlank() })
 
                     Card(
@@ -368,14 +327,6 @@ fun IdentityRecoveryScreen(
                                     modifier = Modifier.padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    if (!maskedEmail.isNullOrBlank()) {
-                                        Text(
-                                            text = tr("البريد المسجّل: $maskedEmail", "Registered Email: $maskedEmail"),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
                                     if (!maskedPhone.isNullOrBlank()) {
                                         Text(
                                             text = tr("الجوال المسجّل: $maskedPhone", "Registered Phone: $maskedPhone"),
@@ -537,7 +488,7 @@ fun IdentityRecoveryScreen(
                                     .testTag("identity_recovery_change_account_button")
                             ) {
                                 Text(
-                                    text = tr("تغيير البريد أو الجوال", "Change Email or Phone"),
+                                    text = tr("تغيير رقم الجوال", "Change Phone Number"),
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -742,16 +693,6 @@ fun IdentityRecoveryScreen(
     } else {
         contentBody(Modifier)
     }
-}
-
-private fun maskEmail(raw: String?): String? {
-    val clean = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
-    val atIdx = clean.indexOf('@')
-    if (atIdx <= 0) return "***"
-    val local = clean.substring(0, atIdx)
-    val domain = clean.substring(atIdx)
-    val visiblePrefix = if (local.length <= 2) local.take(1) else local.take(2)
-    return "$visiblePrefix***$domain"
 }
 
 private fun maskPhone(raw: String?): String? {

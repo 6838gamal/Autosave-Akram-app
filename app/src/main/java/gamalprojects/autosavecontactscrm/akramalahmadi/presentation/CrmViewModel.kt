@@ -94,11 +94,8 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
     private val _notificationAccessGranted = MutableStateFlow(false)
     val notificationAccessGranted: StateFlow<Boolean> = _notificationAccessGranted.asStateFlow()
 
-    private val _accessibilityAccessGranted = MutableStateFlow(false)
-    val accessibilityAccessGranted: StateFlow<Boolean> = _accessibilityAccessGranted.asStateFlow()
-
-    private val _batteryOptimizationIgnored = MutableStateFlow(false)
-    val batteryOptimizationIgnored: StateFlow<Boolean> = _batteryOptimizationIgnored.asStateFlow()
+    private val _callScreeningGranted = MutableStateFlow(false)
+    val callScreeningGranted: StateFlow<Boolean> = _callScreeningGranted.asStateFlow()
 
     // Independent WhatsApp vs WhatsApp Business installation & monitoring states
     private val _whatsAppInstalled = MutableStateFlow(false)
@@ -112,12 +109,6 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _whatsAppBusinessNotifEnabled = MutableStateFlow(true)
     val whatsAppBusinessNotifEnabled: StateFlow<Boolean> = _whatsAppBusinessNotifEnabled.asStateFlow()
-
-    private val _whatsAppAccessEnabled = MutableStateFlow(true)
-    val whatsAppAccessEnabled: StateFlow<Boolean> = _whatsAppAccessEnabled.asStateFlow()
-
-    private val _whatsAppBusinessAccessEnabled = MutableStateFlow(true)
-    val whatsAppBusinessAccessEnabled: StateFlow<Boolean> = _whatsAppBusinessAccessEnabled.asStateFlow()
 
     // Theme state (Dark/Light Mode)
     private val _isDarkMode = MutableStateFlow(AppPreferences.isDarkMode(application))
@@ -280,15 +271,12 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
         val hasNotifPerm = PermissionManager.hasNotificationPermission(context)
         _permissionsGranted.value = allPerms
         _notificationAccessGranted.value = PermissionManager.isNotificationListenerEnabled(context)
-        _accessibilityAccessGranted.value = PermissionManager.isAccessibilityServiceEnabled(context)
-        _batteryOptimizationIgnored.value = PermissionManager.isIgnoringBatteryOptimization(context)
+        _callScreeningGranted.value = PermissionManager.isCallScreeningRoleHeld(context)
 
         _whatsAppInstalled.value = WhatsAppMonitoringConfig.isWhatsAppInstalled(context)
         _whatsAppBusinessInstalled.value = WhatsAppMonitoringConfig.isWhatsAppBusinessInstalled(context)
         _whatsAppNotifEnabled.value = WhatsAppMonitoringConfig.isWhatsAppNotificationMonitoringEnabled(context)
         _whatsAppBusinessNotifEnabled.value = WhatsAppMonitoringConfig.isWhatsAppBusinessNotificationMonitoringEnabled(context)
-        _whatsAppAccessEnabled.value = WhatsAppMonitoringConfig.isWhatsAppAccessibilityMonitoringEnabled(context)
-        _whatsAppBusinessAccessEnabled.value = WhatsAppMonitoringConfig.isWhatsAppBusinessAccessibilityMonitoringEnabled(context)
 
         val userPaused = isMonitoringManuallyPaused(context)
         val inUnlockedApp = _currentScreen.value != Screen.SPLASH && _currentScreen.value != Screen.SUBSCRIPTION_GATE
@@ -311,20 +299,6 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
         val next = !_whatsAppBusinessNotifEnabled.value
         WhatsAppMonitoringConfig.setWhatsAppBusinessNotificationMonitoringEnabled(context, next)
         _whatsAppBusinessNotifEnabled.value = next
-    }
-
-    fun toggleWhatsAppAccessibilityMonitoring() {
-        val context = getApplication<Application>()
-        val next = !_whatsAppAccessEnabled.value
-        WhatsAppMonitoringConfig.setWhatsAppAccessibilityMonitoringEnabled(context, next)
-        _whatsAppAccessEnabled.value = next
-    }
-
-    fun toggleWhatsAppBusinessAccessibilityMonitoring() {
-        val context = getApplication<Application>()
-        val next = !_whatsAppBusinessAccessEnabled.value
-        WhatsAppMonitoringConfig.setWhatsAppBusinessAccessibilityMonitoringEnabled(context, next)
-        _whatsAppBusinessAccessEnabled.value = next
     }
 
     /**

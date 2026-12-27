@@ -62,6 +62,7 @@ import gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.ExistingContactsNamingMode
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.PermissionManager
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.SavedContactsRenameScope
+import gamalprojects.autosavecontactscrm.akramalahmadi.managers.SubscriptionConstants
 import gamalprojects.autosavecontactscrm.akramalahmadi.managers.WhatsAppMonitoringConfig
 import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.RenameMismatchedResult
 import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.RenameMismatchedStatus
@@ -272,7 +273,7 @@ fun AutoSaveCrmApp(
                                         trText(
                                             appLanguage,
                                             reason,
-                                            "No internet connection. App access is allowed, and your email/phone will NOT be saved locally until verified online."
+                                            "No internet connection. App access is allowed, and your phone number will NOT be saved locally until verified online."
                                         ),
                                         Toast.LENGTH_LONG
                                     ).show()
@@ -356,7 +357,7 @@ fun SplashScreen(onFinished: () -> Unit) {
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = tr("الأحمدي", "Al-Ahmadi"),
+                text = tr("حفظ جهات الاتصال| الأحمدي", "حفظ جهات الاتصال| الأحمدي"),
                 fontSize = 25.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -473,7 +474,7 @@ fun AppNavigationDrawer(
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = tr("الأحمدي", "Al-Ahmadi"),
+                            text = tr("حفظ جهات الاتصال| الأحمدي", "حفظ جهات الاتصال| الأحمدي"),
                             color = Color.White,
                             fontSize = 19.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -607,6 +608,24 @@ fun AppNavigationDrawer(
                     onClick = {
                         scope.launch { drawerState.close() }
                         viewModel.navigateTo(Screen.SUBSCRIPTION_GATE)
+                    }
+                )
+
+                DrawerMenuItem(
+                    label = tr("قناة تحديثات التطبيق", "App Updates Channel"),
+                    testTag = "menu_item_updates_channel",
+                    icon = Icons.Filled.Campaign,
+                    isSelected = false,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        val opened = SubscriptionConstants.openUpdatesChannel(context)
+                        if (!opened) {
+                            Toast.makeText(
+                                context,
+                                "تم نسخ رابط قناة ${SubscriptionConstants.UPDATES_WHATSAPP_CHANNEL_NAME}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 )
 
@@ -826,12 +845,9 @@ fun DashboardScreen(
 
     val permGranted by viewModel.permissionsGranted.collectAsStateWithLifecycle()
     val notifGranted by viewModel.notificationAccessGranted.collectAsStateWithLifecycle()
-    val accessGranted by viewModel.accessibilityAccessGranted.collectAsStateWithLifecycle()
-    val batteryIgnored by viewModel.batteryOptimizationIgnored.collectAsStateWithLifecycle()
+    val callScreeningGranted by viewModel.callScreeningGranted.collectAsStateWithLifecycle()
     val waNotifEnabled by viewModel.whatsAppNotifEnabled.collectAsStateWithLifecycle()
     val w4bNotifEnabled by viewModel.whatsAppBusinessNotifEnabled.collectAsStateWithLifecycle()
-    val waAccessEnabled by viewModel.whatsAppAccessEnabled.collectAsStateWithLifecycle()
-    val w4bAccessEnabled by viewModel.whatsAppBusinessAccessEnabled.collectAsStateWithLifecycle()
 
     LaunchedEffect(key1 = true) {
         viewModel.checkAllPermissionStates()
@@ -850,8 +866,10 @@ fun DashboardScreen(
                     nowMillis = nowMillis
                 )
             } else {
+                val dashboardIdentity by subscriptionViewModel.identitySnapshot.collectAsStateWithLifecycle()
                 FreeUsageStatusCard(
                     freeState = freeAccessState,
+                    userId = dashboardIdentity.userId,
                     onActivateCodeClick = {
                         viewModel.navigateTo(Screen.SUBSCRIPTION_GATE)
                     }
@@ -1056,46 +1074,39 @@ fun DashboardScreen(
                     )
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    val waAnyChannelEnabled = waNotifEnabled || waAccessEnabled
-                    val waActive = (notifGranted && waNotifEnabled) || (accessGranted && waAccessEnabled)
-                    val w4bAnyChannelEnabled = w4bNotifEnabled || w4bAccessEnabled
-                    val w4bActive = (notifGranted && w4bNotifEnabled) || (accessGranted && w4bAccessEnabled)
+                    val waActive = notifGranted && waNotifEnabled
+                    val w4bActive = notifGranted && w4bNotifEnabled
 
                     IntegrationItemRow(
-                        tr("مراقبة المكالمات ورسائل الهاتف", "Phone Calls & SMS Monitoring"),
+                        tr("صلاحيات جهات الاتصال والإشعارات", "Contacts & Notifications Permissions"),
                         permGranted
                     )
                     Divider(modifier = Modifier.padding(vertical = 8.dp))
+                    IntegrationItemRow(
+                        tr("فرز المكالمات الواردة (Call Screening)", "Incoming Call Screening"),
+                        callScreeningGranted
+                    )
+                    Divider(modifier = Modifier.padding(vertical = 8.dp))
                     IntegrationStatusItemRow(
-                        title = tr("واتساب (رصد الإشعارات والوصول)", "WhatsApp (Notifications & Accessibility)"),
+                        title = tr("واتساب (رصد الإشعارات)", "WhatsApp (Notifications)"),
                         statusText = when {
                             waActive -> tr("مفعل ومستقر", "Active & Ready")
-                            !waAnyChannelEnabled -> tr("متوقف يدوياً", "Paused Manually")
+                            !waNotifEnabled -> tr("متوقف يدوياً", "Paused Manually")
                             else -> tr("يحتاج تنشيط", "Needs Activation")
                         },
                         isActive = waActive,
-                        isManuallyPaused = !waAnyChannelEnabled && (notifGranted || accessGranted)
+                        isManuallyPaused = !waNotifEnabled && notifGranted
                     )
                     Divider(modifier = Modifier.padding(vertical = 8.dp))
                     IntegrationStatusItemRow(
-                        title = tr("واتساب الأعمال (رصد الإشعارات والوصول)", "WhatsApp Business (Notifications & Accessibility)"),
+                        title = tr("واتساب الأعمال (رصد الإشعارات)", "WhatsApp Business (Notifications)"),
                         statusText = when {
                             w4bActive -> tr("مفعل ومستقر", "Active & Ready")
-                            !w4bAnyChannelEnabled -> tr("متوقف يدوياً", "Paused Manually")
+                            !w4bNotifEnabled -> tr("متوقف يدوياً", "Paused Manually")
                             else -> tr("يحتاج تنشيط", "Needs Activation")
                         },
                         isActive = w4bActive,
-                        isManuallyPaused = !w4bAnyChannelEnabled && (notifGranted || accessGranted)
-                    )
-                    Divider(modifier = Modifier.padding(vertical = 8.dp))
-                    IntegrationItemRow(
-                        tr("خدمة إمكانية الوصول (Accessibility)", "Accessibility Service"),
-                        accessGranted
-                    )
-                    Divider(modifier = Modifier.padding(vertical = 8.dp))
-                    IntegrationItemRow(
-                        tr("تحسين استهلاك البطارية (مستبعد)", "Battery Optimization Excluded"),
-                        batteryIgnored
+                        isManuallyPaused = !w4bNotifEnabled && notifGranted
                     )
                 }
             }
@@ -2083,19 +2094,23 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
 
     val permGranted by viewModel.permissionsGranted.collectAsStateWithLifecycle()
     val notifGranted by viewModel.notificationAccessGranted.collectAsStateWithLifecycle()
-    val accessGranted by viewModel.accessibilityAccessGranted.collectAsStateWithLifecycle()
-    val batteryIgnored by viewModel.batteryOptimizationIgnored.collectAsStateWithLifecycle()
+    val callScreeningGranted by viewModel.callScreeningGranted.collectAsStateWithLifecycle()
 
     val waInstalled by viewModel.whatsAppInstalled.collectAsStateWithLifecycle()
     val w4bInstalled by viewModel.whatsAppBusinessInstalled.collectAsStateWithLifecycle()
     val waNotifEnabled by viewModel.whatsAppNotifEnabled.collectAsStateWithLifecycle()
     val w4bNotifEnabled by viewModel.whatsAppBusinessNotifEnabled.collectAsStateWithLifecycle()
-    val waAccessEnabled by viewModel.whatsAppAccessEnabled.collectAsStateWithLifecycle()
-    val w4bAccessEnabled by viewModel.whatsAppBusinessAccessEnabled.collectAsStateWithLifecycle()
 
     // Setup permission launcher
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        viewModel.checkAllPermissionStates()
+    }
+
+    // Safe Call Screening role launcher (Android 10+)
+    val callScreeningLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
     ) { _ ->
         viewModel.checkAllPermissionStates()
     }
@@ -2125,8 +2140,8 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = tr(
-                            "تحكم في صلاحيات النظام الأساسية وخصص رصد الإشعارات وإمكانية الوصول لكل من واتساب وواتساب الأعمال بشكل مستقل تماماً.",
-                            "Manage core Android permissions and customize notification and accessibility monitoring independently for WhatsApp and WhatsApp Business."
+                            "تحكم في صلاحيات النظام الآمنة وخصص رصد الإشعارات لكل من واتساب وواتساب الأعمال بشكل مستقل تماماً.",
+                            "Manage safe Android permissions and customize notification monitoring independently for WhatsApp and WhatsApp Business."
                         ),
                         fontSize = 11.sp,
                         color = Color.Gray,
@@ -2136,13 +2151,13 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
             }
         }
 
-        // 1. Android Runtime phone permissions
+        // 1. Safe Android runtime permissions (Contacts + Notifications)
         item {
             PermissionControlCard(
-                title = tr("صلاحيات المكالمات، الأسماء والـ SMS", "Calls, Contacts & SMS Permissions"),
+                title = tr("صلاحيات جهات الاتصال والإشعارات", "Contacts & Notifications Permissions"),
                 description = tr(
-                    "يتطلب قراءة جهات الاتصال للتحقق، وحفظ الأرقام الجديدة، ورصد المكالمات الهاتفية والرسائل النصية الواردة.",
-                    "Required to verify existing contacts, auto-save unknown numbers, and detect incoming calls and SMS messages."
+                    "يتطلب قراءة وكتابة جهات الاتصال للتحقق وحفظ الأرقام الجديدة، وإظهار إشعار الخدمة المستمرة.",
+                    "Required to verify existing contacts, save unknown numbers, and display the foreground service notification."
                 ),
                 isGranted = permGranted,
                 onClick = {
@@ -2154,10 +2169,10 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
         // 2. Notification listener system bridge
         item {
             PermissionControlCard(
-                title = tr("صلاحية النظام لرصد الإشعارات (Notification Access)", "Notification Listener Access"),
+                title = tr("صلاحية رصد الإشعارات (Notification Access)", "Notification Listener Access"),
                 description = tr(
-                    "الجسر الأساسي في نظام أندرويد الذي يسمح للتطبيق بقراءة الإشعارات الواردة، ثم تطبيق التخصيص المستقل لكل من واتساب وواتساب الأعمال أدناه.",
-                    "Core Android bridge allowing notification capture, governed by the per-app controls below."
+                    "تسمح للتطبيق بقراءة إشعارات واتساب وواتساب الأعمال لحفظ الأرقام الجديدة وفقاً لإعداداتك أدناه.",
+                    "Allows safe notification capture governed by the independent per-app controls below."
                 ),
                 isGranted = notifGranted,
                 onClick = {
@@ -2166,17 +2181,26 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
             )
         }
 
-        // 3. Accessibility Service system bridge
+        // 3. Safe Call Screening role (replaces READ_CALL_LOG / READ_PHONE_STATE)
         item {
             PermissionControlCard(
-                title = tr("خدمة إمكانية الوصول الذكية (Accessibility Service)", "Accessibility Service"),
+                title = tr("خدمة فرز المكالمات الآمنة (Call Screening)", "Safe Call Screening Role"),
                 description = tr(
-                    "تعزز التقاط الأرقام مباشرة من شاشات المحادثات وتعمل وفقاً لإعدادات التفعيل المستقلة لكل تطبيق بالأسفل.",
-                    "Captures unknown phone numbers directly from active chat screens based on your independent app toggles below."
+                    "البديل الرسمي الآمن لالتقاط أرقام المكالمات الواردة بدون الحاجة لأذونات سجل المكالمات أو حالة الهاتف.",
+                    "Official safe Android alternative for detecting incoming numbers without Call Log or Phone State permissions."
                 ),
-                isGranted = accessGranted,
+                isGranted = callScreeningGranted,
                 onClick = {
-                    PermissionManager.openAccessibilitySettings(context)
+                    val roleIntent = PermissionManager.createCallScreeningRoleIntent(context)
+                    if (roleIntent != null) {
+                        try {
+                            callScreeningLauncher.launch(roleIntent)
+                        } catch (_: Exception) {
+                            PermissionManager.openDefaultAppsSettings(context)
+                        }
+                    } else {
+                        PermissionManager.openDefaultAppsSettings(context)
+                    }
                 }
             )
         }
@@ -2193,8 +2217,8 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = tr(
-                        "يعمل كل تطبيق بمعزل كامل عن الآخر في الصلاحيات، رصد الإشعارات، والتقاط الواجهة والسجلات.",
-                        "Each app runs completely isolated from the other in monitoring, capture, and audit logs."
+                        "يعمل كل تطبيق بمعزل كامل عن الآخر في رصد الإشعارات والسجلات.",
+                        "Each app runs completely isolated from the other in notification monitoring and logs."
                     ),
                     fontSize = 11.sp,
                     color = Color.Gray
@@ -2211,11 +2235,8 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
                 icon = Icons.Default.ChatBubble,
                 isInstalled = waInstalled,
                 systemNotifGranted = notifGranted,
-                systemAccessGranted = accessGranted,
                 notifMonitoringEnabled = waNotifEnabled,
-                accessMonitoringEnabled = waAccessEnabled,
                 onToggleNotifMonitoring = { viewModel.toggleWhatsAppNotificationMonitoring() },
-                onToggleAccessMonitoring = { viewModel.toggleWhatsAppAccessibilityMonitoring() },
                 onOpenAppNotifSettings = {
                     val opened = WhatsAppMonitoringConfig.openAppNotificationSettings(
                         context,
@@ -2234,7 +2255,6 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
                 },
                 cardTestTag = "whatsapp_customization_card",
                 notifSwitchTestTag = "switch_whatsapp_notif",
-                accessSwitchTestTag = "switch_whatsapp_access",
                 appSettingsButtonTestTag = "btn_whatsapp_app_notif_settings"
             )
         }
@@ -2248,11 +2268,8 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
                 icon = Icons.Default.Storefront,
                 isInstalled = w4bInstalled,
                 systemNotifGranted = notifGranted,
-                systemAccessGranted = accessGranted,
                 notifMonitoringEnabled = w4bNotifEnabled,
-                accessMonitoringEnabled = w4bAccessEnabled,
                 onToggleNotifMonitoring = { viewModel.toggleWhatsAppBusinessNotificationMonitoring() },
-                onToggleAccessMonitoring = { viewModel.toggleWhatsAppBusinessAccessibilityMonitoring() },
                 onOpenAppNotifSettings = {
                     val opened = WhatsAppMonitoringConfig.openAppNotificationSettings(
                         context,
@@ -2271,23 +2288,7 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
                 },
                 cardTestTag = "whatsapp_business_customization_card",
                 notifSwitchTestTag = "switch_whatsapp_business_notif",
-                accessSwitchTestTag = "switch_whatsapp_business_access",
                 appSettingsButtonTestTag = "btn_whatsapp_business_app_notif_settings"
-            )
-        }
-
-        // 4. Battery Ignored
-        item {
-            PermissionControlCard(
-                title = tr("استثناء من تحسينات البطارية (Battery Optimizations)", "Battery Optimization Exemption"),
-                description = tr(
-                    "لضمان استقرار عالي ومنع نظام تشغيل الـ Android من إقفال وقتل الخدمة الخلفية للتطبيق بعد إغلاق شاشة الهاتف.",
-                    "Keeps background monitoring reliable and prevents Android from killing the service when the screen is off."
-                ),
-                isGranted = batteryIgnored,
-                onClick = {
-                    PermissionManager.requestIgnoreBatteryOptimization(context)
-                }
             )
         }
     }
@@ -2301,20 +2302,15 @@ fun WhatsAppAppControlCard(
     icon: ImageVector,
     isInstalled: Boolean,
     systemNotifGranted: Boolean,
-    systemAccessGranted: Boolean,
     notifMonitoringEnabled: Boolean,
-    accessMonitoringEnabled: Boolean,
     onToggleNotifMonitoring: () -> Unit,
-    onToggleAccessMonitoring: () -> Unit,
     onOpenAppNotifSettings: () -> Unit,
     onOpenSystemNotifAccess: () -> Unit,
     cardTestTag: String,
     notifSwitchTestTag: String,
-    accessSwitchTestTag: String,
     appSettingsButtonTestTag: String
 ) {
     val activeNotif = systemNotifGranted && notifMonitoringEnabled
-    val activeAccess = systemAccessGranted && accessMonitoringEnabled
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -2418,51 +2414,6 @@ fun WhatsAppAppControlCard(
                     checked = notifMonitoringEnabled,
                     onCheckedChange = { onToggleNotifMonitoring() },
                     modifier = Modifier.testTag(notifSwitchTestTag)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Independent accessibility capture toggle
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = tr("التقاط الشاشة (Accessibility)", "Screen Capture (Accessibility)"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = when {
-                                activeAccess -> tr("• نشط", "• Active")
-                                !accessMonitoringEnabled -> tr("• متوقف يدوياً", "• Paused")
-                                else -> tr("• بانتظار إذن النظام", "• Awaiting Permission")
-                            },
-                            fontSize = 10.sp,
-                            color = when {
-                                activeAccess -> Color(0xFF10B981)
-                                !accessMonitoringEnabled -> Color.Gray
-                                else -> Color(0xFFF59E0B)
-                            }
-                        )
-                    }
-                    Text(
-                        text = tr(
-                            "استخراج الأرقام عند فتح محادثات هذا التطبيق مباشرة.",
-                            "Extract unknown numbers when opening chats in this app."
-                        ),
-                        fontSize = 10.sp,
-                        color = Color.Gray
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Switch(
-                    checked = accessMonitoringEnabled,
-                    onCheckedChange = { onToggleAccessMonitoring() },
-                    modifier = Modifier.testTag(accessSwitchTestTag)
                 )
             }
 
@@ -2592,7 +2543,6 @@ fun SettingsScreen(
     val existingContactsNamingMode by viewModel.existingContactsNamingMode.collectAsStateWithLifecycle()
     val savedContactsRenameScope by viewModel.savedContactsRenameScope.collectAsStateWithLifecycle()
     val isRenamingMismatched by viewModel.isRenamingMismatchedContacts.collectAsStateWithLifecycle()
-    var pendingPrefixPolicyPrompt by remember { mutableStateOf<String?>(null) }
     var showAdvancedSettings by remember { mutableStateOf(false) }
 
     fun showBatchRenameResultToast(result: RenameMismatchedResult) {
@@ -2636,71 +2586,6 @@ fun SettingsScreen(
     val startupAccountConflictDetected by subscriptionViewModel.startupAccountConflictDetected.collectAsStateWithLifecycle()
     val startupAccountPromptDeferredForSession by subscriptionViewModel.startupAccountPromptDeferredForSession.collectAsStateWithLifecycle()
     val identitySnapshot by subscriptionViewModel.identitySnapshot.collectAsStateWithLifecycle()
-
-    pendingPrefixPolicyPrompt?.let { updatedPrefix ->
-        PrefixChangedNamingPolicyDialog(
-            newPrefix = updatedPrefix,
-            onRenameAllSaved = {
-                pendingPrefixPolicyPrompt = null
-                viewModel.applyPrefixNamingChoice(
-                    mode = ExistingContactsNamingMode.RENAME_MISMATCHED,
-                    scope = SavedContactsRenameScope.ALL_SAVED,
-                    runBatchNow = true,
-                    onBatchResult = { showBatchRenameResultToast(it) }
-                )
-            },
-            onRenameIncomingOnly = {
-                pendingPrefixPolicyPrompt = null
-                viewModel.applyPrefixNamingChoice(
-                    mode = ExistingContactsNamingMode.RENAME_MISMATCHED,
-                    scope = SavedContactsRenameScope.INCOMING_ONLY,
-                    runBatchNow = false
-                )
-                Toast.makeText(
-                    context,
-                    trText(
-                        appLanguage,
-                        "سيتم تغيير الأسماء المحفوظة المخالفة فقط للجهات التي تراسلك أو تتصل بك من جديد",
-                        "Mismatched saved contacts will be renamed only when they message or call again"
-                    ),
-                    Toast.LENGTH_LONG
-                ).show()
-            },
-            onKeepNewOnly = {
-                pendingPrefixPolicyPrompt = null
-                viewModel.applyPrefixNamingChoice(
-                    mode = ExistingContactsNamingMode.NEW_ONLY,
-                    scope = savedContactsRenameScope,
-                    runBatchNow = false,
-                    resetCounter = true
-                )
-                Toast.makeText(
-                    context,
-                    trText(
-                        appLanguage,
-                        "تم ضبط الحفظ للجهات الجديدة فقط وبدء العد من: $updatedPrefix 1",
-                        "Configured for new unsaved contacts only; numbering restarted at $updatedPrefix 1"
-                    ),
-                    Toast.LENGTH_SHORT
-                ).show()
-            },
-            onDismiss = {
-                pendingPrefixPolicyPrompt = null
-                if (existingContactsNamingMode == ExistingContactsNamingMode.NEW_ONLY) {
-                    viewModel.resetCustomerIdCounter()
-                    Toast.makeText(
-                        context,
-                        trText(
-                            appLanguage,
-                            "تم بدء العد للصيغة الجديدة من: $updatedPrefix 1",
-                            "Numbering for the new format restarted at $updatedPrefix 1"
-                        ),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-        )
-    }
 
     LazyColumn(
         modifier = Modifier
@@ -2753,7 +2638,7 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Preset quick options ("عميل", "عميل جديد", "Client", "New Client", "زبون")
+                    // Preset quick options ("عميل", "عميل جديد", "زبون")
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2765,7 +2650,6 @@ fun SettingsScreen(
                             FilterChip(
                                 selected = isSelected,
                                 onClick = {
-                                    val previousPrefix = contactPrefix.trim()
                                     prefixInput = preset
                                     val saved = viewModel.updateContactNamePrefix(preset)
                                     Toast.makeText(
@@ -2777,9 +2661,6 @@ fun SettingsScreen(
                                         ),
                                         Toast.LENGTH_SHORT
                                     ).show()
-                                    if (saved != previousPrefix) {
-                                        pendingPrefixPolicyPrompt = saved
-                                    }
                                 },
                                 label = {
                                     Text(
@@ -2799,7 +2680,7 @@ fun SettingsScreen(
                         value = prefixInput,
                         onValueChange = { prefixInput = it },
                         label = { Text(tr("الاسم الثابت المخصص", "Custom Prefix")) },
-                        placeholder = { Text(tr("مثال: عميل أو عميل جديد أو Client", "e.g., Client, New Lead, عميل")) },
+                        placeholder = { Text(tr("مثال: عميل أو عميل جديد أو زبون", "مثال: عميل أو عميل جديد أو زبون")) },
                         singleLine = true,
                         trailingIcon = {
                             if (prefixInput.isNotEmpty()) {
@@ -2853,7 +2734,6 @@ fun SettingsScreen(
 
                     Button(
                         onClick = {
-                            val previousPrefix = contactPrefix.trim()
                             val saved = viewModel.updateContactNamePrefix(prefixInput)
                             prefixInput = saved
                             Toast.makeText(
@@ -2865,9 +2745,6 @@ fun SettingsScreen(
                                 ),
                                 Toast.LENGTH_SHORT
                             ).show()
-                            if (saved != previousPrefix) {
-                                pendingPrefixPolicyPrompt = saved
-                            }
                         },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
@@ -2886,6 +2763,117 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )
+                    }
+                }
+            }
+        }
+
+        // WhatsApp App Updates Channel Card
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_updates_channel_card")
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF10B981).copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Campaign,
+                                contentDescription = "قناة تحديثات التطبيق",
+                                tint = Color(0xFF10B981)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "متابعة تحديثات التطبيق",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                            Text(
+                                text = "قناة ${SubscriptionConstants.UPDATES_WHATSAPP_CHANNEL_NAME} على واتساب",
+                                fontSize = 11.sp,
+                                color = Color.Gray
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = {
+                                val opened = SubscriptionConstants.openUpdatesChannel(context)
+                                if (!opened) {
+                                    Toast.makeText(
+                                        context,
+                                        "تم نسخ رابط القناة: ${SubscriptionConstants.UPDATES_WHATSAPP_CHANNEL_URL}",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF10B981),
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("open_updates_channel_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "متابعة قناة ${SubscriptionConstants.UPDATES_WHATSAPP_CHANNEL_NAME}",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                        }
+                        OutlinedIconButton(
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                cm?.setPrimaryClip(
+                                    android.content.ClipData.newPlainText(
+                                        SubscriptionConstants.UPDATES_WHATSAPP_CHANNEL_NAME,
+                                        SubscriptionConstants.UPDATES_WHATSAPP_CHANNEL_URL
+                                    )
+                                )
+                                Toast.makeText(
+                                    context,
+                                    "تم نسخ رابط قناة التحديثات",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("copy_updates_channel_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.ContentCopy,
+                                contentDescription = "نسخ رابط قناة التحديثات",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
             }
@@ -3017,7 +3005,7 @@ fun SettingsScreen(
                                     trText(
                                         appLanguage,
                                         reason,
-                                        "No internet connection. App access is allowed, and your email/phone will NOT be saved locally until verified online."
+                                        "No internet connection. App access is allowed, and your phone number will NOT be saved locally until verified online."
                                     ),
                                     Toast.LENGTH_LONG
                                 ).show()
@@ -3076,8 +3064,8 @@ fun SettingsScreen(
                                 )
                                 Text(
                                     text = tr(
-                                        "عرض سجل الاشتراك والتواريخ أو استعادة الحساب عبر البريد/الجوال وكود الاستعادة.",
-                                        "View subscription timeline or recover your account via email/phone and recovery code."
+                                        "عرض سجل الاشتراك والتواريخ أو استعادة الحساب عبر رقم الجوال وكود الاستعادة.",
+                                        "View subscription timeline or recover your account via phone number and recovery code."
                                     ),
                                     fontSize = 11.sp,
                                     color = Color.Gray
@@ -3871,224 +3859,6 @@ fun SettingsScreen(
             // One-Tap Purge & Rollback
             item {
                 PurgeContactsSettingsCard(viewModel = viewModel)
-            }
-
-            // Gmail Synchronization Settings
-            item {
-                val email by viewModel.gmailAccount.collectAsStateWithLifecycle()
-                val googleSyncEnabled by viewModel.googleSyncEnabled.collectAsStateWithLifecycle()
-                val autoExportCrm by viewModel.autoExportCrm.collectAsStateWithLifecycle()
-                var textEmail by remember(email) { mutableStateOf(email) }
-
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = RoundedCornerShape(16.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFEA4335).copy(alpha = 0.1f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Sync,
-                                    contentDescription = null,
-                                    tint = Color(0xFFEA4335)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = tr("مزامنة حساب Google / Gmail", "Google / Gmail Account Sync"),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Text(
-                            text = tr("عنوان حساب Gmail للعملاء:", "Target Gmail Account:"),
-                            fontSize = 12.sp,
-                            color = Color.Gray
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        OutlinedTextField(
-                            value = textEmail,
-                            onValueChange = {
-                                textEmail = it
-                                viewModel.updateGmailAccount(it)
-                            },
-                            placeholder = { Text(text = "example@gmail.com", fontSize = 13.sp) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = Color.Gray.copy(alpha = 0.4f)
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Divider(color = Color.Gray.copy(alpha = 0.2f))
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Automatic Export Toggle
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tr("المزامنة والتصدير التلقائي", "Auto Google Contacts Sync"),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp
-                                )
-                                Text(
-                                    text = tr(
-                                        "حفظ أي عميل جديد مجهول في جهات اتصال Gmail تلقائياً بمجرد رصده.",
-                                        "Automatically save new contacts to your linked Gmail account."
-                                    ),
-                                    fontSize = 10.sp,
-                                    color = Color.Gray
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Switch(
-                                checked = googleSyncEnabled,
-                                onCheckedChange = { viewModel.toggleGoogleSync() }
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Automatic CRM Export Toggle
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tr("التصدير التلقائي لقاعدة البيانات", "Auto CRM CSV Backup"),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp
-                                )
-                                Text(
-                                    text = tr(
-                                        "نسخ احتياطي تلقائي للتقارير وملف CSV عند إضافة عملاء جدد.",
-                                        "Automatically prepare CSV backups when new contacts are saved."
-                                    ),
-                                    fontSize = 10.sp,
-                                    color = Color.Gray
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Switch(
-                                checked = autoExportCrm,
-                                onCheckedChange = { viewModel.toggleAutoExportCrm() }
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Divider(color = Color.Gray.copy(alpha = 0.2f))
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Text(
-                            text = tr("العمليات اليدوية الفورية:", "Manual Sync Actions:"),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            // Import Button
-                            Button(
-                                onClick = {
-                                    viewModel.importFromGoogleContacts { count ->
-                                        Toast.makeText(
-                                            context,
-                                            trText(
-                                                appLanguage,
-                                                "تم استيراد $count عميل جديد من حساب Google بنجاح!",
-                                                "Imported $count new contacts from Google!"
-                                            ),
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                    contentColor = MaterialTheme.colorScheme.primary
-                                ),
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(vertical = 12.dp)
-                            ) {
-                                Icon(imageVector = Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = tr("استيراد من Gmail", "Import from Gmail"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-
-                            // Export Button
-                            Button(
-                                onClick = {
-                                    if (textEmail.isBlank()) {
-                                        Toast.makeText(
-                                            context,
-                                            trText(
-                                                appLanguage,
-                                                "يرجى كتابة بريد Gmail أولاً لربط المزامنة!",
-                                                "Please enter a Gmail address first!"
-                                            ),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    } else {
-                                        viewModel.exportToGoogleContacts { count ->
-                                            if (count == -1) {
-                                                Toast.makeText(
-                                                    context,
-                                                    trText(appLanguage, "البريد الإلكتروني غير صالح!", "Invalid email address!"),
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            } else {
-                                                Toast.makeText(
-                                                    context,
-                                                    trText(
-                                                        appLanguage,
-                                                        "تم تصدير ومزامنة $count عميل بنجاح إلى حساب $textEmail!",
-                                                        "Synced $count contacts to $textEmail!"
-                                                    ),
-                                                    Toast.LENGTH_LONG
-                                                ).show()
-                                            }
-                                        }
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFEA4335).copy(alpha = 0.12f),
-                                    contentColor = Color(0xFFEA4335)
-                                ),
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(vertical = 12.dp)
-                            ) {
-                                Icon(imageVector = Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = tr("تصدير للجمايل", "Sync to Gmail"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
             }
 
             // Versioning and info details

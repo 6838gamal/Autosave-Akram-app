@@ -470,12 +470,6 @@ class StartupRecoveryAccountPromptTest {
         assertEquals("+967", submittedCode)
         assertEquals("777123456", submittedPhone)
 
-        composeRule.onNodeWithTag("startup_account_mode_email").performClick()
-        composeRule.onNodeWithTag("startup_account_email_input").performTextInput("user@test.com")
-        composeRule.onNodeWithTag("startup_account_save_button").performClick()
-        assertEquals(true, submittedModeIsEmail)
-        assertEquals("user@test.com", submittedEmail)
-
         composeRule.onNodeWithTag("startup_account_dismiss_forever_button").performClick()
         assertTrue(dismissedForever)
     }

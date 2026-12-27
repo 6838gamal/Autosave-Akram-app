@@ -50,7 +50,7 @@ class ContactsRepository(
 ) {
 
     companion object {
-        // Process-wide lock prevents concurrent CallReceiver / SmsReceiver / NotificationListener / AccessibilityService
+        // Process-wide lock prevents concurrent CallScreeningService / NotificationListenerServiceImpl
         // triggers from double-saving or double-logging the same phone number.
         val saveMutex = Mutex()
     }

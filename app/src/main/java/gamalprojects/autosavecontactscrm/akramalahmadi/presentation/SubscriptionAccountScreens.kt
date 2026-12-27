@@ -237,7 +237,7 @@ fun ExistingAccountMigrationDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = tr("أضف إيميلك/رقمك لحماية اشتراكك", "Add your email/phone to protect your subscription"),
+                    text = tr("أضف رقم جوالك لحماية اشتراكك", "Add your phone number to protect your subscription"),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center
@@ -247,8 +247,8 @@ fun ExistingAccountMigrationDialog(
 
                 Text(
                     text = tr(
-                        "لترقية أمان اشتراكك وتمكينك من استعادته عند تغيير الهاتف، يرجى ربط بريدك الإلكتروني أو رقم هاتفك الآن.",
-                        "To upgrade your subscription security and enable cross-device recovery, please link your email or phone number now."
+                        "لترقية أمان اشتراكك وتمكينك من استعادته عند تغيير الهاتف، يرجى ربط رقم جوالك الآن.",
+                        "To upgrade your subscription security and enable cross-device recovery, please link your phone number now."
                     ),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.74f),
@@ -264,14 +264,14 @@ fun ExistingAccountMigrationDialog(
                         accountInput = it
                         if (!errorMessage.isNullOrBlank()) onInputChanged()
                     },
-                    label = { Text(tr("البريد الإلكتروني أو رقم الهاتف", "Email or Phone Number")) },
-                    placeholder = { Text("name@example.com / 9677XXXXXXXX") },
-                    leadingIcon = { Icon(Icons.Filled.AlternateEmail, contentDescription = null) },
+                    label = { Text(tr("رقم الجوال", "Phone Number")) },
+                    placeholder = { Text("9677XXXXXXXX") },
+                    leadingIcon = { Icon(Icons.Filled.PhoneAndroid, contentDescription = null) },
                     singleLine = true,
                     isError = !errorMessage.isNullOrBlank(),
                     textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
                     keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Email,
+                        keyboardType = KeyboardType.Phone,
                         imeAction = ImeAction.Done
                     ),
                     keyboardActions = KeyboardActions(onDone = {
@@ -351,225 +351,127 @@ fun AccountRecoveryContactFormContent(
     onSubmit: (isEmailMode: Boolean, email: String, countryCode: String, phone: String) -> Unit
 ) {
     val appLanguage = LocalAppLanguage.current
-    var isEmailMode by remember { mutableStateOf(false) }
-    var emailInput by remember { mutableStateOf("") }
     var countryCodeInput by remember { mutableStateOf("+967") }
     var phoneInput by remember { mutableStateOf("") }
     var countryDropdownExpanded by remember { mutableStateOf(false) }
 
-    val canSubmit = if (isEmailMode) {
-        emailInput.isNotBlank()
-    } else {
-        countryCodeInput.isNotBlank() && phoneInput.isNotBlank()
-    }
+    val canSubmit = countryCodeInput.isNotBlank() && phoneInput.isNotBlank()
 
-    val normalizedPreview = remember(isEmailMode, countryCodeInput, phoneInput) {
-        if (isEmailMode) null
-        else SubscriptionConstants.normalizePhoneWithCountryCodeOrNull(countryCodeInput, phoneInput)
+    val normalizedPreview = remember(countryCodeInput, phoneInput) {
+        SubscriptionConstants.normalizePhoneWithCountryCodeOrNull(countryCodeInput, phoneInput)
     }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top
     ) {
-        FilterChip(
-            selected = !isEmailMode,
-            onClick = {
-                if (isEmailMode) {
-                    isEmailMode = false
+        Box(modifier = Modifier.width(126.dp)) {
+            OutlinedTextField(
+                value = countryCodeInput,
+                onValueChange = { raw ->
+                    val cleaned = raw.filter { it.isDigit() || it == '+' }.take(5)
+                    countryCodeInput = if (cleaned.isNotEmpty() && !cleaned.startsWith("+")) {
+                        "+$cleaned"
+                    } else {
+                        cleaned
+                    }
                     if (!errorMessage.isNullOrBlank()) onInputChanged()
-                }
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Filled.PhoneAndroid,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-            },
-            label = {
-                Text(
-                    text = tr("جوال + مفتاح الدولة", "Mobile + Code"),
-                    fontSize = 12.sp,
-                    fontWeight = if (!isEmailMode) FontWeight.Bold else FontWeight.Normal
-                )
-            },
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 48.dp)
-                .testTag("${tagPrefix}_mode_phone")
-        )
-        FilterChip(
-            selected = isEmailMode,
-            onClick = {
-                if (!isEmailMode) {
-                    isEmailMode = true
-                    if (!errorMessage.isNullOrBlank()) onInputChanged()
-                }
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Filled.AlternateEmail,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-            },
-            label = {
-                Text(
-                    text = tr("بريد إلكتروني", "Email"),
-                    fontSize = 12.sp,
-                    fontWeight = if (isEmailMode) FontWeight.Bold else FontWeight.Normal
-                )
-            },
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 48.dp)
-                .testTag("${tagPrefix}_mode_email")
-        )
-    }
+                },
+                label = { Text(tr("المفتاح", "Code"), fontSize = 11.sp) },
+                placeholder = { Text("+967") },
+                trailingIcon = {
+                    IconButton(
+                        onClick = { countryDropdownExpanded = true },
+                        modifier = Modifier
+                            .size(36.dp)
+                            .testTag("${tagPrefix}_country_dropdown_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ArrowDropDown,
+                            contentDescription = tr("اختيار مفتاح الدولة", "Select country code")
+                        )
+                    }
+                },
+                singleLine = true,
+                isError = !errorMessage.isNullOrBlank(),
+                textStyle = LocalTextStyle.current.copy(
+                    textDirection = TextDirection.Ltr,
+                    fontWeight = FontWeight.Bold
+                ),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Phone,
+                    imeAction = ImeAction.Next
+                ),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("${tagPrefix}_country_code_input")
+            )
 
-    Spacer(modifier = Modifier.height(12.dp))
+            DropdownMenu(
+                expanded = countryDropdownExpanded,
+                onDismissRequest = { countryDropdownExpanded = false },
+                modifier = Modifier.heightIn(max = 280.dp)
+            ) {
+                SubscriptionConstants.COMMON_COUNTRY_CODES.forEach { entry ->
+                    val countryName = if (appLanguage == AppLanguage.ARABIC) entry.nameAr else entry.nameEn
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = "${entry.dialCode}  •  $countryName",
+                                fontSize = 13.sp,
+                                fontWeight = if (countryCodeInput == entry.dialCode) FontWeight.Bold else FontWeight.Normal
+                            )
+                        },
+                        onClick = {
+                            countryCodeInput = entry.dialCode
+                            countryDropdownExpanded = false
+                            if (!errorMessage.isNullOrBlank()) onInputChanged()
+                        }
+                    )
+                }
+            }
+        }
 
-    if (isEmailMode) {
         OutlinedTextField(
-            value = emailInput,
-            onValueChange = {
-                emailInput = it
+            value = phoneInput,
+            onValueChange = { raw ->
+                phoneInput = raw.filter { it.isDigit() || it == ' ' }
                 if (!errorMessage.isNullOrBlank()) onInputChanged()
             },
-            label = { Text(tr("البريد الإلكتروني", "Email Address")) },
-            placeholder = { Text("name@example.com") },
-            leadingIcon = { Icon(Icons.Filled.AlternateEmail, contentDescription = null) },
+            label = { Text(tr("رقم الجوال", "Mobile Number")) },
+            placeholder = { Text("77XXXXXXX") },
+            leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null) },
             singleLine = true,
             isError = !errorMessage.isNullOrBlank(),
             textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
             keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Email,
+                keyboardType = KeyboardType.Phone,
                 imeAction = ImeAction.Done
             ),
             keyboardActions = KeyboardActions(onDone = {
                 if (!isSubmitting && canSubmit) {
-                    onSubmit(true, emailInput, countryCodeInput, phoneInput)
+                    onSubmit(false, "", countryCodeInput, phoneInput)
                 }
             }),
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier
-                .fillMaxWidth()
-                .testTag("${tagPrefix}_email_input")
+                .weight(1f)
+                .testTag("${tagPrefix}_phone_input")
         )
-    } else {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Box(modifier = Modifier.width(126.dp)) {
-                OutlinedTextField(
-                    value = countryCodeInput,
-                    onValueChange = { raw ->
-                        val cleaned = raw.filter { it.isDigit() || it == '+' }.take(5)
-                        countryCodeInput = if (cleaned.isNotEmpty() && !cleaned.startsWith("+")) {
-                            "+$cleaned"
-                        } else {
-                            cleaned
-                        }
-                        if (!errorMessage.isNullOrBlank()) onInputChanged()
-                    },
-                    label = { Text(tr("المفتاح", "Code"), fontSize = 11.sp) },
-                    placeholder = { Text("+967") },
-                    trailingIcon = {
-                        IconButton(
-                            onClick = { countryDropdownExpanded = true },
-                            modifier = Modifier
-                                .size(36.dp)
-                                .testTag("${tagPrefix}_country_dropdown_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.ArrowDropDown,
-                                contentDescription = tr("اختيار مفتاح الدولة", "Select country code")
-                            )
-                        }
-                    },
-                    singleLine = true,
-                    isError = !errorMessage.isNullOrBlank(),
-                    textStyle = LocalTextStyle.current.copy(
-                        textDirection = TextDirection.Ltr,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Phone,
-                        imeAction = ImeAction.Next
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("${tagPrefix}_country_code_input")
-                )
+    }
 
-                DropdownMenu(
-                    expanded = countryDropdownExpanded,
-                    onDismissRequest = { countryDropdownExpanded = false },
-                    modifier = Modifier.heightIn(max = 280.dp)
-                ) {
-                    SubscriptionConstants.COMMON_COUNTRY_CODES.forEach { entry ->
-                        val countryName = if (appLanguage == AppLanguage.ARABIC) entry.nameAr else entry.nameEn
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = "${entry.dialCode}  •  $countryName",
-                                    fontSize = 13.sp,
-                                    fontWeight = if (countryCodeInput == entry.dialCode) FontWeight.Bold else FontWeight.Normal
-                                )
-                            },
-                            onClick = {
-                                countryCodeInput = entry.dialCode
-                                countryDropdownExpanded = false
-                                if (!errorMessage.isNullOrBlank()) onInputChanged()
-                            }
-                        )
-                    }
-                }
-            }
-
-            OutlinedTextField(
-                value = phoneInput,
-                onValueChange = { raw ->
-                    phoneInput = raw.filter { it.isDigit() || it == ' ' }
-                    if (!errorMessage.isNullOrBlank()) onInputChanged()
-                },
-                label = { Text(tr("رقم الجوال", "Mobile Number")) },
-                placeholder = { Text("77XXXXXXX") },
-                leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null) },
-                singleLine = true,
-                isError = !errorMessage.isNullOrBlank(),
-                textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Phone,
-                    imeAction = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(onDone = {
-                    if (!isSubmitting && canSubmit) {
-                        onSubmit(false, emailInput, countryCodeInput, phoneInput)
-                    }
-                }),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("${tagPrefix}_phone_input")
-            )
-        }
-
-        if (normalizedPreview != null) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = tr("الرقم الكامل: $normalizedPreview", "Full number: $normalizedPreview"),
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold,
-                style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+    if (normalizedPreview != null) {
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = tr("الرقم الكامل: $normalizedPreview", "Full number: $normalizedPreview"),
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold,
+            style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 
     if (!errorMessage.isNullOrBlank()) {
@@ -604,7 +506,7 @@ fun AccountRecoveryContactFormContent(
     Spacer(modifier = Modifier.height(14.dp))
 
     Button(
-        onClick = { onSubmit(isEmailMode, emailInput, countryCodeInput, phoneInput) },
+        onClick = { onSubmit(false, "", countryCodeInput, phoneInput) },
         enabled = !isSubmitting && canSubmit,
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier
@@ -688,8 +590,8 @@ fun StartupRecoveryAccountDialog(
 
                 Text(
                     text = tr(
-                        "أدخل بريدك الإلكتروني أو رقم جوالك مع مفتاح الدولة لحفظه محلياً وتأمين حسابك لتتمكن من استعادته في أي وقت عند تغيير الجهاز أو إعادة التثبيت.",
-                        "Enter your email or mobile number with country code to save locally and secure your account for future recovery."
+                        "أدخل رقم جوالك مع مفتاح الدولة لحفظه محلياً وتأمين حسابك لتتمكن من استعادته في أي وقت عند تغيير الجهاز أو إعادة التثبيت.",
+                        "Enter your mobile number with country code to save locally and secure your account for future recovery."
                     ),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.76f),
@@ -775,7 +677,6 @@ fun AccountRecoveryContactSettingsCard(
     startupPromptDeferredOffline: Boolean = false
 ) {
     val isBound = !boundRecoveryContact.isNullOrBlank()
-    val isEmailBound = boundRecoveryContact?.contains('@') == true
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -806,7 +707,7 @@ fun AccountRecoveryContactSettingsCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = tr("بريد أو جوال تأمين الحساب", "Account Recovery Contact"),
+                        text = tr("رقم جوال تأمين الحساب", "Account Recovery Phone"),
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
                     )
@@ -818,8 +719,8 @@ fun AccountRecoveryContactSettingsCard(
                             )
                         } else {
                             tr(
-                                "أدخل بريدك الإلكتروني أو رقم جوالك مع مفتاح الدولة لتأمين الحساب واستعادته.",
-                                "Enter your email or mobile number with country code to secure and recover your account."
+                                "أدخل رقم جوالك مع مفتاح الدولة لتأمين الحساب واستعادته.",
+                                "Enter your mobile number with country code to secure and recover your account."
                             )
                         },
                         fontSize = 11.sp,
@@ -838,14 +739,11 @@ fun AccountRecoveryContactSettingsCard(
                     readOnly = true,
                     singleLine = true,
                     label = {
-                        Text(
-                            if (isEmailBound) tr("البريد الإلكتروني المحفوظ", "Saved Email")
-                            else tr("رقم الجوال المحفوظ", "Saved Mobile Number")
-                        )
+                        Text(tr("رقم الجوال المحفوظ", "Saved Mobile Number"))
                     },
                     leadingIcon = {
                         Icon(
-                            imageVector = if (isEmailBound) Icons.Filled.AlternateEmail else Icons.Filled.Phone,
+                            imageVector = Icons.Filled.Phone,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -913,8 +811,8 @@ fun AccountRecoveryContactSettingsCard(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = tr(
-                                "لا يوجد اتصال بالإنترنت حالياً — لم يُحفظ البريد أو الرقم محلياً بعد وسيتم التحقق والحفظ عند توفر الإنترنت.",
-                                "No internet connection — email/phone is NOT saved locally yet and will be verified once online."
+                                "لا يوجد اتصال بالإنترنت حالياً — لم يُحفظ رقم الجوال محلياً بعد وسيتم التحقق والحفظ عند توفر الإنترنت.",
+                                "No internet connection — phone number is NOT saved locally yet and will be verified once online."
                             ),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
@@ -940,8 +838,8 @@ fun AccountRecoveryContactSettingsCard(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = tr(
-                                "قمت بإخفاء نافذة التذكير عند التشغيل. يمكنك إدخال البريد أو الجوال هنا الآن (سيصبح غير قابل للتعديل بعد الحفظ).",
-                                "Startup prompt hidden. You can save your email or mobile here (locked once saved)."
+                                "قمت بإخفاء نافذة التذكير عند التشغيل. يمكنك إدخال رقم الجوال هنا الآن (سيصبح غير قابل للتعديل بعد الحفظ).",
+                                "Startup prompt hidden. You can save your mobile number here (locked once saved)."
                             ),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
@@ -1155,9 +1053,9 @@ fun SubscriptionDetailsScreen(
                     DetailRow(
                         label = tr("نوع الربط:", "Binding Type:"),
                         value = when (profile?.accountType) {
-                            SubscriptionConstants.ACCOUNT_TYPE_EMAIL -> tr("بريد إلكتروني", "Email")
-                            SubscriptionConstants.ACCOUNT_TYPE_PHONE -> tr("رقم هاتف", "Phone")
-                            SubscriptionConstants.ACCOUNT_TYPE_BOTH -> tr("بريد وهاتف", "Email & Phone")
+                            SubscriptionConstants.ACCOUNT_TYPE_PHONE -> tr("رقم جوال", "Phone")
+                            SubscriptionConstants.ACCOUNT_TYPE_EMAIL,
+                            SubscriptionConstants.ACCOUNT_TYPE_BOTH -> tr("حساب مسجّل", "Registered Account")
                             else -> tr("بانتظار الربط (pending)", "Pending")
                         }
                     )

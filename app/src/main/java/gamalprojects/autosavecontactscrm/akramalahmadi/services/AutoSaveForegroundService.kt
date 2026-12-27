@@ -1,19 +1,16 @@
 package gamalprojects.autosavecontactscrm.akramalahmadi.services
 
-import android.app.AlarmManager
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.Keep
 import gamalprojects.autosavecontactscrm.akramalahmadi.database.AppDatabase
 import gamalprojects.autosavecontactscrm.akramalahmadi.notifications.NotificationHelper
-import gamalprojects.autosavecontactscrm.akramalahmadi.receivers.ServiceRestartReceiver
 import gamalprojects.autosavecontactscrm.akramalahmadi.repositories.ContactsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
+@Keep
 class AutoSaveForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -32,44 +30,58 @@ class AutoSaveForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        Log.d("AutoSaveForegroundService", "Service onCreate")
+        Log.d(TAG, "Service onCreate")
         isRunning = true
         isExplicitStop = false
 
-        NotificationHelper.createNotificationChannels(this)
-        ensureForegroundNotification(latestSavedCount, "رصد مستمر نشط بالخلفية")
+        try {
+            NotificationHelper.createNotificationChannels(this)
+            ensureForegroundNotification(latestSavedCount, "رصد مستمر نشط بالخلفية")
 
-        val db = AppDatabase.getDatabase(this)
-        repository = ContactsRepository(db)
+            val db = AppDatabase.getDatabase(this)
+            repository = ContactsRepository(db)
 
-        // Dynamically update the sticky notification count
-        serviceScope.launch {
-            repository.contactsCount.collect { count ->
-                latestSavedCount = count
-                val updatedNotification = NotificationHelper.getForegroundServiceNotification(
-                    this@AutoSaveForegroundService,
-                    count,
-                    "رصد مستمر نشط بالخلفية"
-                )
-                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                nm.notify(NotificationHelper.NOTIFICATION_ID_FOREGROUND, updatedNotification)
+            serviceScope.launch {
+                try {
+                    repository.contactsCount.collect { count ->
+                        latestSavedCount = count
+                        try {
+                            val updatedNotification = NotificationHelper.getForegroundServiceNotification(
+                                this@AutoSaveForegroundService,
+                                count,
+                                "رصد مستمر نشط بالخلفية"
+                            )
+                            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                            nm?.notify(NotificationHelper.NOTIFICATION_ID_FOREGROUND, updatedNotification)
+                        } catch (t: Throwable) {
+                            Log.e(TAG, "Failed to update foreground notification: ${t.message}", t)
+                        }
+                    }
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Error collecting contacts count: ${t.message}", t)
+                }
             }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Error initializing foreground service: ${t.message}", t)
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Log.d("AutoSaveForegroundService", "Service onStartCommand action=${intent?.action}")
+        Log.d(TAG, "Service onStartCommand action=${intent?.action}")
 
         if (intent?.action == ACTION_STOP_SERVICE) {
             isExplicitStop = true
             isRunning = false
             setMonitoringEnabled(this, false)
-            cancelRestartAlarm(this)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-            } else {
-                @Suppress("DEPRECATION")
-                stopForeground(true)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                } else {
+                    @Suppress("DEPRECATION")
+                    stopForeground(true)
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Error stopping foreground: ${t.message}", t)
             }
             stopSelf()
             return START_NOT_STICKY
@@ -83,30 +95,21 @@ class AutoSaveForegroundService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        Log.w("AutoSaveForegroundService", "App task removed from recents; keeping monitoring notification alive.")
+        Log.d(TAG, "App task removed from recents; relying on START_STICKY without forced restarts.")
         if (isMonitoringEnabled(applicationContext)) {
             ensureForegroundNotification(latestSavedCount, "رصد مستمر نشط بالخلفية")
-            scheduleRestartAlarm(applicationContext, delayMillis = 600L)
         }
         super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
         isRunning = false
-        serviceScope.cancel()
-        Log.d("AutoSaveForegroundService", "Service onDestroy explicitStop=$isExplicitStop")
-        if (!isExplicitStop && isMonitoringEnabled(applicationContext)) {
-            scheduleRestartAlarm(applicationContext, delayMillis = 800L)
-            try {
-                sendBroadcast(
-                    Intent(applicationContext, ServiceRestartReceiver::class.java).apply {
-                        action = ACTION_RESTART_MONITORING
-                    }
-                )
-            } catch (e: Exception) {
-                Log.e("AutoSaveForegroundService", "Failed to send restart broadcast: ${e.message}")
-            }
+        try {
+            serviceScope.cancel()
+        } catch (t: Throwable) {
+            Log.e(TAG, "Error cancelling service scope: ${t.message}", t)
         }
+        Log.d(TAG, "Service onDestroy explicitStop=$isExplicitStop")
         super.onDestroy()
     }
 
@@ -115,31 +118,34 @@ class AutoSaveForegroundService : Service() {
     }
 
     private fun ensureForegroundNotification(count: Int, statusText: String) {
-        val notification = NotificationHelper.getForegroundServiceNotification(
-            this,
-            count,
-            statusText
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NotificationHelper.NOTIFICATION_ID_FOREGROUND,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        try {
+            val notification = NotificationHelper.getForegroundServiceNotification(
+                this,
+                count,
+                statusText
             )
-        } else {
-            startForeground(
-                NotificationHelper.NOTIFICATION_ID_FOREGROUND,
-                notification
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NotificationHelper.NOTIFICATION_ID_FOREGROUND,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            } else {
+                startForeground(
+                    NotificationHelper.NOTIFICATION_ID_FOREGROUND,
+                    notification
+                )
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to post foreground notification: ${t.message}", t)
         }
     }
 
     companion object {
+        private const val TAG = "AutoSaveForegroundService"
         const val ACTION_STOP_SERVICE = "gamalprojects.autosavecontactscrm.akramalahmadi.services.ACTION_STOP_SERVICE"
-        const val ACTION_RESTART_MONITORING = "gamalprojects.autosavecontactscrm.akramalahmadi.ACTION_RESTART_MONITORING"
         private const val PREFS_NAME = "service_monitoring_prefs"
         private const val KEY_MONITORING_ENABLED = "monitoring_enabled"
-        private const val RESTART_REQUEST_CODE = 9042
 
         @Volatile
         var isRunning: Boolean = false
@@ -162,7 +168,6 @@ class AutoSaveForegroundService : Service() {
         fun start(context: Context) {
             val appContext = context.applicationContext
             setMonitoringEnabled(appContext, true)
-            cancelRestartAlarm(appContext)
             startServiceInternal(appContext)
         }
 
@@ -183,66 +188,20 @@ class AutoSaveForegroundService : Service() {
                     appContext.startService(intent)
                 }
             } catch (e: Exception) {
-                Log.e("ForegroundService", "Cannot start foreground service due to OS restrictions: ${e.message}", e)
+                Log.e(TAG, "Cannot start foreground service due to OS restrictions: ${e.message}", e)
             }
         }
 
         fun stop(context: Context) {
             val appContext = context.applicationContext
             setMonitoringEnabled(appContext, false)
-            cancelRestartAlarm(appContext)
             try {
                 val intent = Intent(appContext, AutoSaveForegroundService::class.java).apply {
                     action = ACTION_STOP_SERVICE
                 }
                 appContext.startService(intent)
             } catch (e: Exception) {
-                Log.e("ForegroundService", "Cannot stop foreground service: ${e.message}", e)
-            }
-        }
-
-        internal fun scheduleRestartAlarm(context: Context, delayMillis: Long = 600L) {
-            try {
-                val appContext = context.applicationContext
-                val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-                val restartIntent = Intent(appContext, ServiceRestartReceiver::class.java).apply {
-                    action = ACTION_RESTART_MONITORING
-                }
-                val pendingIntent = PendingIntent.getBroadcast(
-                    appContext,
-                    RESTART_REQUEST_CODE,
-                    restartIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                val triggerAt = SystemClock.elapsedRealtime() + delayMillis
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent)
-                } else {
-                    alarmManager.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent)
-                }
-            } catch (e: Exception) {
-                Log.e("AutoSaveForegroundService", "Unable to schedule restart alarm: ${e.message}")
-            }
-        }
-
-        private fun cancelRestartAlarm(context: Context) {
-            try {
-                val appContext = context.applicationContext
-                val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-                val restartIntent = Intent(appContext, ServiceRestartReceiver::class.java).apply {
-                    action = ACTION_RESTART_MONITORING
-                }
-                val pendingIntent = PendingIntent.getBroadcast(
-                    appContext,
-                    RESTART_REQUEST_CODE,
-                    restartIntent,
-                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-                )
-                if (pendingIntent != null) {
-                    alarmManager.cancel(pendingIntent)
-                    pendingIntent.cancel()
-                }
-            } catch (_: Exception) {
+                Log.e(TAG, "Cannot stop foreground service: ${e.message}", e)
             }
         }
     }

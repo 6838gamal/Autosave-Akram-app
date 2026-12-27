@@ -65,8 +65,6 @@ object AppPreferences {
     val PRESET_CONTACT_PREFIXES = listOf(
         "عميل",
         "عميل جديد",
-        "Client",
-        "New Client",
         "زبون"
     )
 

@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -170,10 +171,20 @@ fun SubscriptionGateScreen(
 
     val openWhatsAppSupport = {
         val currentUserId = snapshot.userId.trim()
+        val boundPhone = currentProfile?.accountId?.trim()?.takeIf {
+            it.isNotBlank() &&
+                !it.contains('@') &&
+                !it.equals(gamalprojects.autosavecontactscrm.akramalahmadi.managers.SubscriptionConstants.ACCOUNT_TYPE_PENDING, ignoreCase = true) &&
+                !it.startsWith("USR-", ignoreCase = true) &&
+                it != currentUserId
+        }
         val message = buildString {
-            appendLine("مرحباً، أرغب في تفعيل الاشتراك أو الاستفسار في تطبيق AutoSave Contacts CRM.")
+            appendLine("مرحباً، أرغب في تفعيل الاشتراك أو التواصل بخصوص تطبيق حفظ جهات الاتصال| الأحمدي.")
             if (currentUserId.isNotBlank()) {
-                appendLine("• معرف المستخدم: $currentUserId")
+                appendLine("• معرف الحساب: $currentUserId")
+            }
+            if (!boundPhone.isNullOrBlank()) {
+                appendLine("• رقم الجوال: $boundPhone")
             }
         }.trim()
         val waUri = Uri.parse("https://wa.me/$adminPhoneDigits?text=${Uri.encode(message)}")
@@ -583,16 +594,15 @@ fun SubscriptionGateScreen(
 
                     if (needsAccountBinding) {
                         Text(
-                            text = tr("البريد الإلكتروني أو رقم الهاتف (لحفظ واستعادة الاشتراك)", "Email or Phone Number (Required for Recovery)"),
+                            text = tr("رقم الجوال (لحفظ واستعادة الاشتراك)", "Phone Number (Required for Recovery)"),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         val accountFieldHasError = !gateError.isNullOrBlank() && (
-                            gateError!!.contains("البريد") ||
-                                gateError!!.contains("الإيميل") ||
-                                gateError!!.contains("الهاتف") ||
+                            gateError!!.contains("الهاتف") ||
+                                gateError!!.contains("الجوال") ||
                                 gateError!!.contains("الرقم") ||
                                 gateError!!.contains("الحساب") ||
                                 gateError!!.contains("قاعدة البيانات")
@@ -605,14 +615,14 @@ fun SubscriptionGateScreen(
                             },
                             placeholder = {
                                 Text(
-                                    text = "name@example.com / 9677XXXXXXXX",
+                                    text = "9677XXXXXXXX",
                                     fontSize = 12.sp,
                                     style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
                                 )
                             },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Filled.AlternateEmail,
+                                    imageVector = Icons.Filled.PhoneAndroid,
                                     contentDescription = null,
                                     tint = if (accountFieldHasError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                 )
@@ -621,6 +631,7 @@ fun SubscriptionGateScreen(
                             isError = accountFieldHasError,
                             textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
                             keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Phone,
                                 imeAction = ImeAction.Next
                             ),
                             shape = RoundedCornerShape(14.dp),
@@ -904,7 +915,7 @@ fun SubscriptionGateScreen(
                             Icon(Icons.Filled.ManageAccounts, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = tr("استعادة الهوية بعد الفورمات (بالإيميل أو الجوال)", "Recover Identity (Email / Phone)"),
+                                text = tr("استعادة الهوية بعد الفورمات (برقم الجوال)", "Recover Identity (Phone)"),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -1586,6 +1597,7 @@ fun AlreadySubscribedCountdownCard(
 @Composable
 fun FreeUsageStatusCard(
     freeState: FreeAccessState,
+    userId: String = "",
     onActivateCodeClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1744,6 +1756,68 @@ fun FreeUsageStatusCard(
             HorizontalDivider(color = Color.Gray.copy(alpha = 0.15f))
             Spacer(modifier = Modifier.height(10.dp))
 
+            val cleanUserId = userId.trim()
+            if (cleanUserId.isNotBlank()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .testTag("free_card_user_id_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tr("معرف الحساب:", "Account ID:"),
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            )
+                            Text(
+                                text = cleanUserId,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.primary,
+                                style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+                                modifier = Modifier.testTag("free_card_user_id_text")
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                copyToClipboard(
+                                    context,
+                                    trText(appLanguage, "معرف الحساب", "Account ID"),
+                                    cleanUserId,
+                                    appLanguage
+                                )
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("free_card_copy_user_id_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.ContentCopy,
+                                contentDescription = tr("نسخ معرف الحساب", "Copy Account ID"),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1751,7 +1825,7 @@ fun FreeUsageStatusCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = tr("للحصول على كود اشتراك أو الاستفسار:", "For activation codes or support:"),
+                        text = tr("للحصول على كود اشتراك أو التواصل:", "For activation codes or support:"),
                         fontSize = 11.sp,
                         color = Color.Gray
                     )
@@ -1768,7 +1842,13 @@ fun FreeUsageStatusCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     IconButton(
                         onClick = {
-                            val waUri = Uri.parse("https://wa.me/$adminPhoneDigits")
+                            val message = buildString {
+                                appendLine("مرحباً، أرغب في تفعيل الاشتراك أو التواصل بخصوص تطبيق حفظ جهات الاتصال| الأحمدي.")
+                                if (cleanUserId.isNotBlank()) {
+                                    appendLine("• معرف الحساب: $cleanUserId")
+                                }
+                            }.trim()
+                            val waUri = Uri.parse("https://wa.me/$adminPhoneDigits?text=${Uri.encode(message)}")
                             try {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, waUri).apply {
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1777,7 +1857,9 @@ fun FreeUsageStatusCard(
                                 copyToClipboard(context, trText(appLanguage, "رقم الإدارة", "Admin Phone"), adminPhoneDisplay, appLanguage)
                             }
                         },
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("free_card_whatsapp_button")
                     ) {
                         Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = tr("واتساب الإدارة", "WhatsApp Admin"), tint = MaterialTheme.colorScheme.primary)
                     }

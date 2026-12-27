@@ -289,15 +289,15 @@ class SubscriptionRepository(
         const val MSG_CLOCK_TAMPERED =
             "تم رصد تعديل غير طبيعي في ساعة الجهاز. يرجى ضبط التاريخ والوقت تلقائياً للمتابعة."
         const val MSG_ACCOUNT_NOT_IN_DATABASE =
-            "الرقم أو البريد الإلكتروني المدخل غير موجود في قاعدة البيانات."
+            "رقم الجوال المدخل غير موجود في قاعدة البيانات."
         const val MSG_ACCOUNT_MISMATCH_DATABASE =
-            "الرقم أو البريد الإلكتروني المدخل غير مطابق للمسجل في قاعدة البيانات."
+            "رقم الجوال المدخل غير مطابق للمسجل في قاعدة البيانات."
         const val MSG_ACCOUNT_ALREADY_EXISTS =
-            "هذا البريد الإلكتروني أو رقم الجوال مسجل مسبقاً لحساب آخر في قاعدة البيانات. إذا كان هذا حسابك، يرجى استخدام «استعادة الحساب» برمز الاستعادة الخاص بك."
+            "رقم الجوال هذا مسجل مسبقاً لحساب آخر في قاعدة البيانات. إذا كان هذا حسابك، يرجى استخدام «استعادة الحساب» برمز الاستعادة الخاص بك."
         const val MSG_REQUIRE_ONLINE_TO_VERIFY_ACCOUNT =
-            "يتعذر التحقق من البريد الإلكتروني أو رقم الجوال حالياً. يرجى الاتصال بالإنترنت والمحاولة مجدداً للتأكد من عدم ارتباطه بحساب آخر."
+            "يتعذر التحقق من رقم الجوال حالياً. يرجى الاتصال بالإنترنت والمحاولة مجدداً للتأكد من عدم ارتباطه بحساب آخر."
         const val MSG_OFFLINE_DEFERRED_ENTRY =
-            "لا يوجد اتصال بالإنترنت حالياً. تم السماح بالدخول إلى التطبيق، ولن يُحفظ البريد أو الرقم محلياً حتى يتم التحقق والمزامنة عند توفر الإنترنت."
+            "لا يوجد اتصال بالإنترنت حالياً. تم السماح بالدخول إلى التطبيق، ولن يُحفظ رقم الجوال محلياً حتى يتم التحقق والمزامنة عند توفر الإنترنت."
     }
 
     private data class SubscriptionTimingTelemetry(
@@ -2411,7 +2411,7 @@ class SubscriptionRepository(
         val normalizedAccount = if (!rawAccountInput.isNullOrBlank()) {
             val parsed = SubscriptionConstants.parseAndNormalizeAccount(rawAccountInput)
                 ?: return@withContext ActivationResult.Failure(
-                    reason = "يرجى إدخال بريد إلكتروني أو رقم هاتف صحيح لربط اشتراكك وحمايته.",
+                    reason = "يرجى إدخال رقم جوال صحيح لربط اشتراكك وحمايته.",
                     isConnectionError = false
                 )
             val duplicateOwner = profileDao.findByAccountId(parsed.accountId)
@@ -2420,7 +2420,7 @@ class SubscriptionRepository(
                 duplicateOwner.currentUserId != snapshot.userId
             ) {
                 return@withContext ActivationResult.Failure(
-                    reason = "هذا البريد الإلكتروني أو رقم الهاتف مرتبط باشتراك آخر. استخدم خيار «استعادة الحساب» في حال تغيير الجهاز.",
+                    reason = "رقم الجوال هذا مرتبط باشتراك آخر. استخدم خيار «استعادة الحساب» في حال تغيير الجهاز.",
                     isConnectionError = false
                 )
             }
@@ -2432,7 +2432,7 @@ class SubscriptionRepository(
                 }
             ) {
                 return@withContext ActivationResult.Failure(
-                    reason = "هذا البريد الإلكتروني أو رقم الهاتف مستخدم مسبقاً مع جهاز آخر. استخدم «استعادة الحساب» لنقل الاشتراك.",
+                    reason = "رقم الجوال هذا مستخدم مسبقاً مع جهاز آخر. استخدم «استعادة الحساب» لنقل الاشتراك.",
                     isConnectionError = false
                 )
             }
@@ -2447,7 +2447,7 @@ class SubscriptionRepository(
             )
         } else if (requireAccountBinding) {
             return@withContext ActivationResult.Failure(
-                reason = "البريد الإلكتروني أو رقم الهاتف إلزامي لحماية اشتراكك واستعادته مستقبلاً.",
+                reason = "رقم الجوال إلزامي لحماية اشتراكك واستعادته مستقبلاً.",
                 isConnectionError = false
             )
         } else {
@@ -3310,7 +3310,7 @@ class SubscriptionRepository(
         rawAccountInput: String
     ): MigrationBindingResult = withContext(Dispatchers.IO) {
         val parsed = SubscriptionConstants.parseAndNormalizeAccount(rawAccountInput)
-            ?: return@withContext MigrationBindingResult.Failed("يرجى إدخال بريد إلكتروني أو رقم هاتف صحيح.")
+            ?: return@withContext MigrationBindingResult.Failed("يرجى إدخال رقم جوال صحيح.")
 
         val snapshot = UserIdentityManager.fetchPublicNetworkInfo(context, db, nowMillis = timeProvider.wallClock())
         upsertUserProfile(snapshot, activeCode = null)
@@ -3319,7 +3319,7 @@ class SubscriptionRepository(
 
         val existingOwner = profileDao.findByAccountId(parsed.accountId)
         if (existingOwner != null && existingOwner.userId != profile.userId && existingOwner.currentUserId != snapshot.userId) {
-            return@withContext MigrationBindingResult.Failed("هذا البريد الإلكتروني أو الرقم مرتبط بحساب آخر.")
+            return@withContext MigrationBindingResult.Failed("رقم الجوال هذا مرتبط بحساب آخر.")
         }
 
         val now = timeProvider.wallClock()
@@ -3409,7 +3409,7 @@ class SubscriptionRepository(
                 )
             }
             if (body == null) {
-                return@withContext MigrationBindingResult.Failed("تعذر التحقق من حفظ البريد الإلكتروني أو رقم الهاتف في قاعدة البيانات.")
+                return@withContext MigrationBindingResult.Failed("تعذر التحقق من حفظ رقم الجوال في قاعدة البيانات.")
             }
             if (body.detectExistingAccountConflict(
                     enteredAccountId = parsed.accountId,
@@ -3442,7 +3442,7 @@ class SubscriptionRepository(
             throw e
         } catch (_: Throwable) {
             return@withContext MigrationBindingResult.Failed(
-                "تعذر حفظ البريد الإلكتروني أو رقم الهاتف في قاعدة البيانات. يرجى التحقق من الاتصال بالإنترنت والمحاولة مجدداً."
+                "تعذر حفظ رقم الجوال في قاعدة البيانات. يرجى التحقق من الاتصال بالإنترنت والمحاولة مجدداً."
             )
         }
 
@@ -3519,7 +3519,7 @@ class SubscriptionRepository(
         val alreadyBoundPref = AppPreferences.getBoundRecoveryContact(context)
         if (alreadyBoundPref != null) {
             return@withContext StartupAccountBindingResult.Failed(
-                "تم حفظ البريد الإلكتروني أو رقم الجوال مسبقاً ولا يمكن تعديله."
+                "تم حفظ رقم الجوال مسبقاً ولا يمكن تعديله."
             )
         }
 
@@ -3529,11 +3529,7 @@ class SubscriptionRepository(
             countryCodeInput = countryCodeInput,
             phoneInput = phoneInput
         ) ?: return@withContext StartupAccountBindingResult.Failed(
-            if (isEmailMode) {
-                "يرجى إدخال بريد إلكتروني صحيح."
-            } else {
-                "يرجى إدخال مفتاح الدولة ورقم جوال صحيح."
-            }
+            "يرجى إدخال مفتاح الدولة ورقم جوال صحيح."
         )
 
         val now = timeProvider.wallClock()
@@ -3547,7 +3543,7 @@ class SubscriptionRepository(
             val saved = AppPreferences.setBoundRecoveryContact(context, profile.accountId, profile.accountType)
             if (saved != null) {
                 return@withContext StartupAccountBindingResult.Failed(
-                    "تم حفظ البريد الإلكتروني أو رقم الجوال مسبقاً ولا يمكن تعديله."
+                    "تم حفظ رقم الجوال مسبقاً ولا يمكن تعديله."
                 )
             }
         }
@@ -3663,7 +3659,7 @@ class SubscriptionRepository(
                 }
                 if (body.success == false || body.ok == false) {
                     val errMsg = body.resolvedErrorMessage().ifBlank {
-                        "تعذر ربط هذا البريد الإلكتروني أو الرقم بالحساب."
+                        "تعذر ربط رقم الجوال بالحساب."
                     }
                     return@withContext StartupAccountBindingResult.Failed(errMsg)
                 }
@@ -3691,7 +3687,7 @@ class SubscriptionRepository(
                 val errStr = resp.errorBody()?.string()
                 val parsedErr = SubscriptionApiResponse.parseErrorPayload(errStr)
                 val serverMsg = extractErrorMessage(errStr)
-                    ?: "هذا البريد الإلكتروني أو الرقم غير مقبول أو مرتبط بحساب آخر."
+                    ?: "رقم الجوال هذا غير مقبول أو مرتبط بحساب آخر."
                 if (parsedErr?.isExplicitConflictResponse() == true ||
                     parsedErr?.resolvedAccountExistsFlag() == true
                 ) {
@@ -3788,7 +3784,7 @@ class SubscriptionRepository(
         val normalizedAccount = if (!rawAccountInput.isNullOrBlank()) {
             SubscriptionConstants.parseAndNormalizeAccount(rawAccountInput)
                 ?: return@withContext ReviewRequestResult.Failure(
-                    "يرجى إدخال بريد إلكتروني أو رقم هاتف صحيح.",
+                    "يرجى إدخال رقم جوال صحيح.",
                     isConnectionError = false
                 )
         } else {
@@ -6146,7 +6142,7 @@ class SubscriptionRepository(
         items.add(
             StorageIntegrityItem(
                 id = "account_identity",
-                title = "البريد الإلكتروني / رقم الهاتف",
+                title = "رقم الجوال المرتبط",
                 localSummary = if (effectiveLocalBoundAccount != null) {
                     if (syncedAccountFromServer && localBoundAccount == null) {
                         "تم الجلب من الخادم وحفظه محلياً: $effectiveLocalBoundAccount"
@@ -6383,7 +6379,7 @@ class SubscriptionRepository(
                     add("استلمها الخادم دون إرجاعها في الرد (يلزم دعمها في رد السيرفر): ${missingEchoFields.joinToString(", ")}")
                 }
                 if (effectiveLocalBoundAccount == null && remoteEmailOrPhone == null) {
-                    add("ملاحظة: البريد/الهاتف غير مدخل محلياً أيضاً (بانتظار الربط)")
+                    add("ملاحظة: رقم الجوال غير مدخل محلياً أيضاً (بانتظار الربط)")
                 }
             }
         }

@@ -28,8 +28,10 @@ jobs:
       # 1) إنشاء .env من الـ secrets
       # ═══════════════════════════════════════════════════════
       - name: Create .env file
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          echo "DATABASE_URL=${{ secrets.DATABASE_URL }}" > .env
+          echo "DATABASE_URL=${DATABASE_URL}" > .env
           echo "✅ .env created"
 
       # ═══════════════════════════════════════════════════════
@@ -79,7 +81,6 @@ jobs:
             echo "📄 المسار: $SECRETS_XML"
             if grep -q 'name="DATABASE_URL"' "$SECRETS_XML"; then
               echo "✅ DATABASE_URL موجود في secrets.xml"
-              # استخراج القيمة للتحقق من طولها فقط (بدون طباعتها)
               VALUE=$(grep -oP '(?<=name="DATABASE_URL"[^>]*>)[^<]*' "$SECRETS_XML" || true)
               echo "   الطول: ${#VALUE} حرف"
             else
@@ -103,26 +104,106 @@ jobs:
           fi
 
       # ═══════════════════════════════════════════════════════
-      # 5) فحص محتوى الـ APK النهائي
+      # 5) فك ترميز المخزن وتوقيع الـ APK بـ apksigner والتحقق منه
       # ═══════════════════════════════════════════════════════
-      - name: 🔍 Verify inside final APK
+      - name: 🔐 Decode Keystore, Align, Sign with apksigner & Verify
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "════════════════════════════════════════════"
-          echo "   فحص محتوى APK النهائي"
-          echo "════════════════════════════════════════════"
+          set -euo pipefail
 
-          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -1)
-          if [ -z "$APK" ]; then
-            echo "❌ لم يتم العثور على APK"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "❌ One or more signing secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) are missing."
             exit 1
           fi
-          echo "📦 APK: $APK ($(du -h "$APK" | cut -f1))"
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT/build-tools/"* 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$BUILD_TOOLS_DIR" ]; then
+            echo "❌ Android SDK build-tools not found under $SDK_ROOT"
+            exit 1
+          fi
+
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+
+          if [ ! -x "$ZIPALIGN" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "❌ zipalign or apksigner not executable in $BUILD_TOOLS_DIR"
+            exit 1
+          fi
+
+          # فك ترميز المخزن المشفّر
+          echo "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > release.keystore
+          echo "✅ Keystore decoded"
+
+          INPUT_APK=$(find app/build/outputs/apk/release -maxdepth 1 -name "*.apk" ! -name "*-aligned.apk" ! -name "*-signed.apk" | head -n 1)
+          if [ -z "$INPUT_APK" ]; then
+            echo "❌ Release APK not found in app/build/outputs/apk/release"
+            exit 1
+          fi
+
+          ALIGNED_APK="app/build/outputs/apk/release/app-release-aligned.apk"
+          SIGNED_APK="app/build/outputs/apk/release/app-release-signed.apk"
+
+          echo "📦 Input APK: $INPUT_APK"
+          "$ZIPALIGN" -p -f 4 "$INPUT_APK" "$ALIGNED_APK"
+          echo "✅ APK aligned"
+
+          "$APKSIGNER" sign \
+            --ks release.keystore \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass env:KEY_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+          echo "✅ APK signed with apksigner (v1 + v2 + v3)"
+
+          echo "🔍 Verifying APK signature..."
+          "$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK"
+          echo "✅ APK signature verified successfully"
+
+          # حذف النسخة غير الموقّعة والمحاذاة لضمان بقاء النسخة الموقّعة فقط
+          rm -f "$INPUT_APK" "$ALIGNED_APK" app/build/outputs/apk/release/*-unsigned.apk
+          if [ ! -f "$SIGNED_APK" ]; then
+            echo "❌ Signed APK missing after verification!"
+            exit 1
+          fi
+
+          # حفظ المسار للخطوات اللاحقة
+          echo "SIGNED_APK=$SIGNED_APK" >> "$GITHUB_ENV"
+
+      # ═══════════════════════════════════════════════════════
+      # 6) فحص محتوى الـ APK النهائي الموقّع
+      # ═══════════════════════════════════════════════════════
+      - name: 🔍 Verify inside signed APK
+        run: |
+          echo "════════════════════════════════════════════"
+          echo "   فحص محتوى APK النهائي الموقّع"
+          echo "════════════════════════════════════════════"
+
+          APK="${SIGNED_APK:-$(find app/build/outputs/apk/release -name "*-signed.apk" | head -1)}"
+          if [ -z "$APK" ] || [ ! -f "$APK" ]; then
+            echo "❌ لم يتم العثور على APK الموقّع"
+            exit 1
+          fi
+
+          if echo "$APK" | grep -qi "unsigned"; then
+            echo "❌ تم رصد ملف unsigned — إيقاف العملية!"
+            exit 1
+          fi
+
+          echo "📦 Signed APK: $APK ($(du -h "$APK" | cut -f1))"
           echo ""
 
           mkdir -p /tmp/apk_content
           unzip -o "$APK" -d /tmp/apk_content > /dev/null
 
-          # فحص dex
           echo "── فحص classes.dex ──"
           if strings /tmp/apk_content/classes*.dex 2>/dev/null | grep -q "DATABASE_URL"; then
             echo "✅ DATABASE_URL موجود في dex"
@@ -130,7 +211,6 @@ jobs:
             echo "⚠️ DATABASE_URL غير موجود في dex (قد يكون R8 حذفه أو لم يُستخدم)"
           fi
 
-          # فحص resources
           echo ""
           echo "── فحص resources.arsc ──"
           if command -v aapt2 >/dev/null 2>&1; then
@@ -148,26 +228,24 @@ jobs:
           fi
 
       # ═══════════════════════════════════════════════════════
-      # 6) ملخص نهائي
+      # 7) ملخص نهائي
       # ═══════════════════════════════════════════════════════
       - name: 📊 Summary
         if: always()
         run: |
           echo "════════════════════════════════════════════"
-          echo "   ملخص التحقق من DATABASE_URL"
+          echo "   ملخص البناء والتوقيع"
           echo "════════════════════════════════════════════"
           echo ""
           echo "| المرحلة              | الحالة |"
           echo "|----------------------|--------|"
 
-          # .env
           if [ -f .env ] && grep -q "^DATABASE_URL=.\+" .env; then
             echo "| .env                 | ✅     |"
           else
             echo "| .env                 | ❌     |"
           fi
 
-          # secrets.xml
           SX=$(find . -name "secrets.xml" -path "*generated*" 2>/dev/null | head -1)
           if [ -n "$SX" ] && grep -q 'name="DATABASE_URL"' "$SX"; then
             echo "| secrets.xml          | ✅     |"
@@ -175,7 +253,6 @@ jobs:
             echo "| secrets.xml          | ❌     |"
           fi
 
-          # BuildConfig
           BC=$(find . -name "BuildConfig.java" -path "*generated*" 2>/dev/null | head -1)
           if [ -n "$BC" ] && grep -q 'DATABASE_URL' "$BC"; then
             echo "| BuildConfig          | ✅     |"
@@ -183,28 +260,27 @@ jobs:
             echo "| BuildConfig          | ❌     |"
           fi
 
-          # APK
-          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -1)
-          if [ -n "$APK" ]; then
-            mkdir -p /tmp/apk_final
-            unzip -o "$APK" -d /tmp/apk_final > /dev/null 2>&1
-            if strings /tmp/apk_final/classes*.dex 2>/dev/null | grep -q "DATABASE_URL"; then
-              echo "| APK (dex)            | ✅     |"
-            else
-              echo "| APK (dex)            | ⚠️     |"
-            fi
-            if strings /tmp/apk_final/resources.arsc 2>/dev/null | grep -q "DATABASE_URL"; then
-              echo "| APK (resources)      | ✅     |"
-            else
-              echo "| APK (resources)      | ⚠️     |"
-            fi
+          if [ -n "${SIGNED_APK:-}" ] && [ -f "${SIGNED_APK:-}" ]; then
+            echo "| Signed APK           | ✅     |"
+          else
+            echo "| Signed APK           | ❌     |"
           fi
 
       # ═══════════════════════════════════════════════════════
-      # 7) رفع الـ APK
+      # 8) رفع الـ APK الموقّع
       # ═══════════════════════════════════════════════════════
-      - name: Upload APK
+      - name: Upload Signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-release
-          path: app/build/outputs/apk/release/*.apk
+          name: app-release-signed
+          path: app/build/outputs/apk/release/*-signed.apk
+
+      # ═══════════════════════════════════════════════════════
+      # 9) تنظيف الملفات الحساسة والمؤقتة دائماً
+      # ═══════════════════════════════════════════════════════
+      - name: 🧹 Clean up sensitive files
+        if: always()
+        run: |
+          rm -f release.keystore .env app/build/outputs/apk/release/*-aligned.apk
+          rm -rf /tmp/apk_content
+          echo "✅ Sensitive files cleaned up"

@@ -527,6 +527,7 @@ data class SubscriptionConnectRequest(
     @Json(name = "account_type") val accountType: String? = null,
     @Json(name = "email") val email: String? = null,
     @Json(name = "phone") val phone: String? = null,
+    @Json(name = "bound_phone") val boundPhone: String? = phone,
     @Json(name = "recovery_secret_hash") val recoverySecretHash: String? = null,
     @Json(name = "account_status") val accountStatus: String? = null,
     @Json(name = "restore_count") val restoreCount: Int? = null
@@ -558,6 +559,7 @@ data class SubscriptionActivateRequest(
     @Json(name = "account_type") val accountType: String? = null,
     @Json(name = "email") val email: String? = null,
     @Json(name = "phone") val phone: String? = null,
+    @Json(name = "bound_phone") val boundPhone: String? = phone,
     @Json(name = "recovery_secret_hash") val recoverySecretHash: String? = null,
     @Json(name = "account_status") val accountStatus: String? = null
 )
@@ -585,6 +587,7 @@ data class SubscriptionVerifyRequest(
     @Json(name = "account_type") val accountType: String? = null,
     @Json(name = "email") val email: String? = null,
     @Json(name = "phone") val phone: String? = null,
+    @Json(name = "bound_phone") val boundPhone: String? = phone,
     @Json(name = "recovery_secret_hash") val recoverySecretHash: String? = null,
     @Json(name = "account_status") val accountStatus: String? = null
 )
@@ -609,6 +612,7 @@ data class SubscriptionUsageRequest(
     @Json(name = "account_type") val accountType: String? = null,
     @Json(name = "email") val email: String? = null,
     @Json(name = "phone") val phone: String? = null,
+    @Json(name = "bound_phone") val boundPhone: String? = phone,
     @Json(name = "recovery_secret_hash") val recoverySecretHash: String? = null
 )
 
@@ -627,6 +631,7 @@ data class SubscriptionReviewRequest(
     @Json(name = "account_type") val accountType: String? = null,
     @Json(name = "email") val email: String? = null,
     @Json(name = "phone") val phone: String? = null,
+    @Json(name = "bound_phone") val boundPhone: String? = phone,
     @Json(name = "recovery_secret_hash") val recoverySecretHash: String? = null
 )
 

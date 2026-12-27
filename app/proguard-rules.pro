@@ -65,8 +65,35 @@
 -keep class * implements com.google.gson.JsonDeserializer
 
 # ============================================================
-# أبقِ نماذج البيانات (data classes) الخاصة بالشبكة
-# عدّل اسم الحزمة حسب مشروعك
+# حماية الكلاسات الموسومة بـ @Keep
+# ============================================================
+-keep class androidx.annotation.Keep
+-keep @androidx.annotation.Keep class * { *; }
+-keepclasseswithmembers class * {
+    @androidx.annotation.Keep <methods>;
+}
+-keepclasseswithmembers class * {
+    @androidx.annotation.Keep <fields>;
+}
+-keepclasseswithmembers class * {
+    @androidx.annotation.Keep <init>(...);
+}
+
+# ============================================================
+# حماية الخدمات ومكونات النظام (Android Services)
+# ============================================================
+-keep class * extends android.app.Service { *; }
+-keep class * extends android.service.notification.NotificationListenerService { *; }
+-keep class * extends android.telecom.CallScreeningService { *; }
+-keep class * extends android.app.job.JobService { *; }
+
+# ============================================================
+# أبقِ نماذج البيانات والخدمات والمستودعات والإعدادات
 # ============================================================
 -keep class gamalprojects.autosavecontactscrm.akramalahmadi.network.** { *; }
 -keep class gamalprojects.autosavecontactscrm.akramalahmadi.database.** { *; }
+-keep class gamalprojects.autosavecontactscrm.akramalahmadi.services.** { *; }
+-keep class gamalprojects.autosavecontactscrm.akramalahmadi.repositories.** { *; }
+-keep class gamalprojects.autosavecontactscrm.akramalahmadi.managers.** { *; }
+-keep class gamalprojects.autosavecontactscrm.akramalahmadi.notifications.** { *; }
+-keep class gamalprojects.autosavecontactscrm.akramalahmadi.presentation.** { *; }
