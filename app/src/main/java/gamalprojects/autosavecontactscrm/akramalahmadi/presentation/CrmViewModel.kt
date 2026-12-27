@@ -110,6 +110,12 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
     private val _whatsAppBusinessNotifEnabled = MutableStateFlow(true)
     val whatsAppBusinessNotifEnabled: StateFlow<Boolean> = _whatsAppBusinessNotifEnabled.asStateFlow()
 
+    private val _callNotifEnabled = MutableStateFlow(true)
+    val callNotifEnabled: StateFlow<Boolean> = _callNotifEnabled.asStateFlow()
+
+    private val _smsNotifEnabled = MutableStateFlow(true)
+    val smsNotifEnabled: StateFlow<Boolean> = _smsNotifEnabled.asStateFlow()
+
     // Theme state (Dark/Light Mode)
     private val _isDarkMode = MutableStateFlow(AppPreferences.isDarkMode(application))
     val isDarkMode: StateFlow<Boolean> = _isDarkMode.asStateFlow()
@@ -270,13 +276,19 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
         val allPerms = PermissionManager.hasAllRuntimePermissions(context)
         val hasNotifPerm = PermissionManager.hasNotificationPermission(context)
         _permissionsGranted.value = allPerms
-        _notificationAccessGranted.value = PermissionManager.isNotificationListenerEnabled(context)
+        val notifEnabled = PermissionManager.isNotificationListenerEnabled(context)
+        _notificationAccessGranted.value = notifEnabled
+        if (notifEnabled) {
+            PermissionManager.ensureNotificationListenerBound(context)
+        }
         _callScreeningGranted.value = PermissionManager.isCallScreeningRoleHeld(context)
 
         _whatsAppInstalled.value = WhatsAppMonitoringConfig.isWhatsAppInstalled(context)
         _whatsAppBusinessInstalled.value = WhatsAppMonitoringConfig.isWhatsAppBusinessInstalled(context)
         _whatsAppNotifEnabled.value = WhatsAppMonitoringConfig.isWhatsAppNotificationMonitoringEnabled(context)
         _whatsAppBusinessNotifEnabled.value = WhatsAppMonitoringConfig.isWhatsAppBusinessNotificationMonitoringEnabled(context)
+        _callNotifEnabled.value = WhatsAppMonitoringConfig.isCallNotificationMonitoringEnabled(context)
+        _smsNotifEnabled.value = WhatsAppMonitoringConfig.isSmsNotificationMonitoringEnabled(context)
 
         val userPaused = isMonitoringManuallyPaused(context)
         val inUnlockedApp = _currentScreen.value != Screen.SPLASH && _currentScreen.value != Screen.SUBSCRIPTION_GATE
@@ -299,6 +311,25 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
         val next = !_whatsAppBusinessNotifEnabled.value
         WhatsAppMonitoringConfig.setWhatsAppBusinessNotificationMonitoringEnabled(context, next)
         _whatsAppBusinessNotifEnabled.value = next
+    }
+
+    fun toggleCallNotificationMonitoring() {
+        val context = getApplication<Application>()
+        val next = !_callNotifEnabled.value
+        WhatsAppMonitoringConfig.setCallNotificationMonitoringEnabled(context, next)
+        _callNotifEnabled.value = next
+    }
+
+    fun toggleSmsNotificationMonitoring() {
+        val context = getApplication<Application>()
+        val next = !_smsNotifEnabled.value
+        WhatsAppMonitoringConfig.setSmsNotificationMonitoringEnabled(context, next)
+        _smsNotifEnabled.value = next
+    }
+
+    fun rebindNotificationListener(): Boolean {
+        val context = getApplication<Application>()
+        return PermissionManager.ensureNotificationListenerBound(context)
     }
 
     /**

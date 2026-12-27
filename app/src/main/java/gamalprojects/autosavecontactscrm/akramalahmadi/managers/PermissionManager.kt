@@ -79,6 +79,25 @@ object PermissionManager {
     }
 
     /**
+     * Requests Android to rebind the NotificationListenerService if access is already granted
+     * (useful after APK updates or when an OEM kills the listener process).
+     */
+    fun ensureNotificationListenerBound(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+        if (!isNotificationListenerEnabled(context)) return false
+        return try {
+            val component = ComponentName(
+                context.applicationContext,
+                NotificationListenerServiceImpl::class.java
+            )
+            android.service.notification.NotificationListenerService.requestRebind(component)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
      * Checks whether the app holds the safe Call Screening role (Android 10+).
      */
     fun isCallScreeningRoleHeld(context: Context): Boolean {

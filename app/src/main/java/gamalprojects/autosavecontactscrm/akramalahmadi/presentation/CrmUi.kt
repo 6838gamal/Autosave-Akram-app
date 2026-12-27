@@ -848,6 +848,8 @@ fun DashboardScreen(
     val callScreeningGranted by viewModel.callScreeningGranted.collectAsStateWithLifecycle()
     val waNotifEnabled by viewModel.whatsAppNotifEnabled.collectAsStateWithLifecycle()
     val w4bNotifEnabled by viewModel.whatsAppBusinessNotifEnabled.collectAsStateWithLifecycle()
+    val callNotifEnabled by viewModel.callNotifEnabled.collectAsStateWithLifecycle()
+    val smsNotifEnabled by viewModel.smsNotifEnabled.collectAsStateWithLifecycle()
 
     LaunchedEffect(key1 = true) {
         viewModel.checkAllPermissionStates()
@@ -1076,15 +1078,20 @@ fun DashboardScreen(
 
                     val waActive = notifGranted && waNotifEnabled
                     val w4bActive = notifGranted && w4bNotifEnabled
+                    val callNotifActive = notifGranted && callNotifEnabled
+                    val smsNotifActive = notifGranted && smsNotifEnabled
+                    val goToPermissions = { viewModel.navigateTo(Screen.PERMISSIONS) }
 
                     IntegrationItemRow(
                         tr("صلاحيات جهات الاتصال والإشعارات", "Contacts & Notifications Permissions"),
-                        permGranted
+                        permGranted,
+                        onClick = goToPermissions
                     )
                     Divider(modifier = Modifier.padding(vertical = 8.dp))
                     IntegrationItemRow(
-                        tr("فرز المكالمات الواردة (Call Screening)", "Incoming Call Screening"),
-                        callScreeningGranted
+                        tr("فرز المكالمات الواردة والصادرة", "Call Screening (Incoming & Outgoing)"),
+                        callScreeningGranted,
+                        onClick = goToPermissions
                     )
                     Divider(modifier = Modifier.padding(vertical = 8.dp))
                     IntegrationStatusItemRow(
@@ -1095,7 +1102,8 @@ fun DashboardScreen(
                             else -> tr("يحتاج تنشيط", "Needs Activation")
                         },
                         isActive = waActive,
-                        isManuallyPaused = !waNotifEnabled && notifGranted
+                        isManuallyPaused = !waNotifEnabled && notifGranted,
+                        onClick = goToPermissions
                     )
                     Divider(modifier = Modifier.padding(vertical = 8.dp))
                     IntegrationStatusItemRow(
@@ -1106,7 +1114,32 @@ fun DashboardScreen(
                             else -> tr("يحتاج تنشيط", "Needs Activation")
                         },
                         isActive = w4bActive,
-                        isManuallyPaused = !w4bNotifEnabled && notifGranted
+                        isManuallyPaused = !w4bNotifEnabled && notifGranted,
+                        onClick = goToPermissions
+                    )
+                    Divider(modifier = Modifier.padding(vertical = 8.dp))
+                    IntegrationStatusItemRow(
+                        title = tr("إشعارات المكالمات والفائتة", "Call & Missed Call Notifications"),
+                        statusText = when {
+                            callNotifActive -> tr("مفعل ومستقر", "Active & Ready")
+                            !callNotifEnabled -> tr("متوقف يدوياً", "Paused Manually")
+                            else -> tr("يحتاج تنشيط", "Needs Activation")
+                        },
+                        isActive = callNotifActive,
+                        isManuallyPaused = !callNotifEnabled && notifGranted,
+                        onClick = goToPermissions
+                    )
+                    Divider(modifier = Modifier.padding(vertical = 8.dp))
+                    IntegrationStatusItemRow(
+                        title = tr("إشعارات الرسائل النصية (SMS)", "SMS Notifications"),
+                        statusText = when {
+                            smsNotifActive -> tr("مفعل ومستقر", "Active & Ready")
+                            !smsNotifEnabled -> tr("متوقف يدوياً", "Paused Manually")
+                            else -> tr("يحتاج تنشيط", "Needs Activation")
+                        },
+                        isActive = smsNotifActive,
+                        isManuallyPaused = !smsNotifEnabled && notifGranted,
+                        onClick = goToPermissions
                     )
                 }
             }
@@ -1146,12 +1179,17 @@ fun DashboardScreen(
 }
 
 @Composable
-fun IntegrationItemRow(title: String, isWorking: Boolean) {
+fun IntegrationItemRow(
+    title: String,
+    isWorking: Boolean,
+    onClick: (() -> Unit)? = null
+) {
     IntegrationStatusItemRow(
         title = title,
         statusText = if (isWorking) tr("مفعل ومستقر", "Active & Ready") else tr("يحتاج تنشيط", "Needs Activation"),
         isActive = isWorking,
-        isManuallyPaused = false
+        isManuallyPaused = false,
+        onClick = onClick
     )
 }
 
@@ -1160,7 +1198,8 @@ fun IntegrationStatusItemRow(
     title: String,
     statusText: String,
     isActive: Boolean,
-    isManuallyPaused: Boolean
+    isManuallyPaused: Boolean,
+    onClick: (() -> Unit)? = null
 ) {
     val accentColor = when {
         isActive -> Color(0xFF10B981)
@@ -1168,7 +1207,19 @@ fun IntegrationStatusItemRow(
         else -> Color(0xFFF59E0B)
     }
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onClick() }
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                } else {
+                    Modifier
+                }
+            ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2100,6 +2151,8 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
     val w4bInstalled by viewModel.whatsAppBusinessInstalled.collectAsStateWithLifecycle()
     val waNotifEnabled by viewModel.whatsAppNotifEnabled.collectAsStateWithLifecycle()
     val w4bNotifEnabled by viewModel.whatsAppBusinessNotifEnabled.collectAsStateWithLifecycle()
+    val callNotifEnabled by viewModel.callNotifEnabled.collectAsStateWithLifecycle()
+    val smsNotifEnabled by viewModel.smsNotifEnabled.collectAsStateWithLifecycle()
 
     // Setup permission launcher
     val launcher = rememberLauncherForActivityResult(
@@ -2168,17 +2221,48 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
 
         // 2. Notification listener system bridge
         item {
-            PermissionControlCard(
-                title = tr("صلاحية رصد الإشعارات (Notification Access)", "Notification Listener Access"),
-                description = tr(
-                    "تسمح للتطبيق بقراءة إشعارات واتساب وواتساب الأعمال لحفظ الأرقام الجديدة وفقاً لإعداداتك أدناه.",
-                    "Allows safe notification capture governed by the independent per-app controls below."
-                ),
-                isGranted = notifGranted,
-                onClick = {
-                    PermissionManager.openNotificationListenerSettings(context)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PermissionControlCard(
+                    title = tr("صلاحية رصد الإشعارات (Notification Access)", "Notification Listener Access"),
+                    description = tr(
+                        "تسمح للتطبيق بقراءة إشعارات واتساب، المكالمات الفائتة، والرسائل النصية لحفظ الأرقام الجديدة بدون أي أذونات خطيرة.",
+                        "Allows safe notification capture governed by the independent per-app controls below."
+                    ),
+                    isGranted = notifGranted,
+                    onClick = {
+                        PermissionManager.openNotificationListenerSettings(context)
+                    }
+                )
+                if (notifGranted) {
+                    OutlinedButton(
+                        onClick = {
+                            val ok = viewModel.rebindNotificationListener()
+                            Toast.makeText(
+                                context,
+                                if (ok) "تم إرسال طلب إعادة تنشيط رصد الإشعارات" else "تعذر إعادة التنشيط حالياً",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_rebind_notification_listener")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "إعادة تنشيط خدمة رصد الإشعارات",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp
+                        )
+                    }
                 }
-            )
+            }
         }
 
         // 3. Safe Call Screening role (replaces READ_CALL_LOG / READ_PHONE_STATE)
@@ -2290,6 +2374,85 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
                 notifSwitchTestTag = "switch_whatsapp_business_notif",
                 appSettingsButtonTestTag = "btn_whatsapp_business_app_notif_settings"
             )
+        }
+
+        // Additional safe channels via NotificationListener (Calls & SMS)
+        item {
+            Column(modifier = Modifier.padding(top = 4.dp)) {
+                Text(
+                    text = "قنوات الرصد الإضافية الآمنة (بدون أذونات خطيرة)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "تعمل عبر صلاحية الإشعارات بأمان تام لالتقاط المكالمات الفائتة والرسائل النصية (SMS).",
+                    fontSize = 11.sp,
+                    color = Color.Gray
+                )
+            }
+        }
+
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "إشعارات المكالمات والمكالمات الفائتة",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                text = "يلتقط الأرقام غير المحفوظة من إشعارات تطبيق الهاتف تلقائياً.",
+                                fontSize = 11.sp,
+                                color = Color.Gray
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = callNotifEnabled,
+                            onCheckedChange = { viewModel.toggleCallNotificationMonitoring() },
+                            modifier = Modifier.testTag("switch_call_notif")
+                        )
+                    }
+                    Divider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "إشعارات الرسائل النصية (SMS)",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                text = "يلتقط الأرقام غير المحفوظة من إشعارات تطبيق الرسائل النصية تلقائياً.",
+                                fontSize = 11.sp,
+                                color = Color.Gray
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = smsNotifEnabled,
+                            onCheckedChange = { viewModel.toggleSmsNotificationMonitoring() },
+                            modifier = Modifier.testTag("switch_sms_notif")
+                        )
+                    }
+                }
+            }
         }
     }
 }

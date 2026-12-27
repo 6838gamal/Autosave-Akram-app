@@ -50,21 +50,30 @@ class AutoSaveCallScreeningService : CallScreeningService() {
         }
 
         try {
-            val isIncoming = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                callDetails.callDirection == Call.Details.DIRECTION_INCOMING
+            val sourceLabel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                when (callDetails.callDirection) {
+                    Call.Details.DIRECTION_OUTGOING -> "مكالمة صادرة"
+                    Call.Details.DIRECTION_INCOMING -> "مكالمة واردة"
+                    else -> "مكالمة واردة"
+                }
             } else {
-                true
+                "مكالمة واردة"
             }
-            if (!isIncoming) return
 
-            val rawNumber = callDetails.handle?.schemeSpecificPart?.trim().orEmpty()
-            processCallNumber(rawNumber)
+            val rawHandle = callDetails.handle?.schemeSpecificPart
+                ?.substringBefore(';')
+                ?.substringBefore('@')
+                ?.trim()
+                .orEmpty()
+            val fallbackCaller = callDetails.callerDisplayName?.trim().orEmpty()
+            val candidate = if (PhoneNumberUtils.cleanNumber(rawHandle).length >= 7) rawHandle else fallbackCaller
+            processCallNumber(candidate, sourceLabel)
         } catch (t: Throwable) {
             Log.e(TAG, "Error extracting call handle: ${t.message}", t)
         }
     }
 
-    internal fun processCallNumber(rawNumber: String) {
+    internal fun processCallNumber(rawNumber: String, sourceLabel: String = "مكالمة واردة") {
         val cleaned = PhoneNumberUtils.cleanNumber(rawNumber)
         if (cleaned.length < 7) return
 
@@ -80,6 +89,7 @@ class AutoSaveCallScreeningService : CallScreeningService() {
             recentlyProcessed.entries.removeIf { (now - it.value) > DEDUP_CLEANUP_MS }
         }
 
+        val displayPhone = if (rawNumber.trim().startsWith("+")) "+$cleaned" else cleaned
         serviceScope.launch {
             try {
                 val activeRepo = repo ?: ContactsRepository(AppDatabase.getDatabase(applicationContext)).also {
@@ -87,9 +97,9 @@ class AutoSaveCallScreeningService : CallScreeningService() {
                 }
                 activeRepo.processNewConnection(
                     context = applicationContext,
-                    rawNumber = cleaned,
-                    source = "مكالمة واردة",
-                    contentSnippet = "مكالمة واردة (فرز المكالمات)"
+                    rawNumber = displayPhone,
+                    source = sourceLabel,
+                    contentSnippet = "$sourceLabel (فرز المكالمات)"
                 )
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to save screened call contact: ${t.message}", t)

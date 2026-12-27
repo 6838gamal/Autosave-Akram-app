@@ -18,12 +18,51 @@ object WhatsAppMonitoringConfig {
 
     const val SOURCE_WHATSAPP = "واتساب"
     const val SOURCE_WHATSAPP_BUSINESS = "واتساب الأعمال"
+    const val SOURCE_CALL_NOTIFICATION = "مكالمة واردة"
+    const val SOURCE_SMS_NOTIFICATION = "رسالة SMS"
 
     private const val PREFS_NAME = "whatsapp_monitoring_prefs"
     private const val KEY_WA_NOTIF = "monitor_whatsapp_notif"
     private const val KEY_WA_ACCESS = "monitor_whatsapp_access"
     private const val KEY_W4B_NOTIF = "monitor_whatsapp_business_notif"
     private const val KEY_W4B_ACCESS = "monitor_whatsapp_business_access"
+    private const val KEY_CALL_NOTIF = "monitor_call_notif"
+    private const val KEY_SMS_NOTIF = "monitor_sms_notif"
+
+    private val KNOWN_DIALER_PACKAGES = setOf(
+        "com.google.android.dialer",
+        "com.samsung.android.dialer",
+        "com.samsung.android.incallui",
+        "com.android.dialer",
+        "com.android.incallui",
+        "com.android.server.telecom",
+        "com.miui.phone",
+        "com.android.phone",
+        "com.huawei.contacts",
+        "com.huawei.systemmanager",
+        "com.coloros.dialer",
+        "com.oplus.dialer",
+        "com.vivo.dialer",
+        "com.oneplus.dialer",
+        "com.truecaller",
+        "com.sh.smart.caller"
+    )
+
+    private val KNOWN_SMS_PACKAGES = setOf(
+        "com.google.android.apps.messaging",
+        "com.samsung.android.messaging",
+        "com.android.mms",
+        "com.android.messaging",
+        "com.miui.mms",
+        "com.oneplus.mms",
+        "com.huawei.message",
+        "com.coloros.mms",
+        "com.oplus.mms",
+        "com.vivo.mms",
+        "com.sonyericsson.conversations",
+        "com.textra",
+        "org.thoughtcrime.securesms"
+    )
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -65,6 +104,20 @@ object WhatsAppMonitoringConfig {
         prefs(context).edit().putBoolean(KEY_W4B_NOTIF, enabled).apply()
     }
 
+    fun isCallNotificationMonitoringEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CALL_NOTIF, true)
+
+    fun setCallNotificationMonitoringEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CALL_NOTIF, enabled).apply()
+    }
+
+    fun isSmsNotificationMonitoringEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SMS_NOTIF, true)
+
+    fun setSmsNotificationMonitoringEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SMS_NOTIF, enabled).apply()
+    }
+
     // --- Independent Accessibility Capture Switches ---
 
     fun isWhatsAppAccessibilityMonitoringEnabled(context: Context): Boolean =
@@ -81,12 +134,34 @@ object WhatsAppMonitoringConfig {
         prefs(context).edit().putBoolean(KEY_W4B_ACCESS, enabled).apply()
     }
 
+    fun isDialerPackage(packageName: String?): Boolean {
+        val pkg = packageName?.lowercase()?.trim() ?: return false
+        if (pkg in KNOWN_DIALER_PACKAGES) return true
+        return pkg.contains("dialer") || pkg.contains("incallui") ||
+            pkg.contains("telecom") || pkg.endsWith(".phone") || pkg.endsWith(".caller")
+    }
+
+    fun isSmsPackage(packageName: String?): Boolean {
+        val pkg = packageName?.lowercase()?.trim() ?: return false
+        if (pkg in KNOWN_SMS_PACKAGES) return true
+        // Avoid matching generic chat apps that aren't SMS apps
+        if (pkg == PKG_WHATSAPP || pkg == PKG_WHATSAPP_BUSINESS) return false
+        return pkg.endsWith(".mms") || pkg.contains(".messaging") || pkg.contains(".sms")
+    }
+
     // --- Package Resolution for Services ---
 
     fun resolveNotificationSourceIfEnabled(context: Context, packageName: String?): String? {
-        return when (packageName) {
-            PKG_WHATSAPP -> if (isWhatsAppNotificationMonitoringEnabled(context)) SOURCE_WHATSAPP else null
-            PKG_WHATSAPP_BUSINESS -> if (isWhatsAppBusinessNotificationMonitoringEnabled(context)) SOURCE_WHATSAPP_BUSINESS else null
+        if (packageName.isNullOrBlank()) return null
+        return when {
+            packageName == PKG_WHATSAPP ->
+                if (isWhatsAppNotificationMonitoringEnabled(context)) SOURCE_WHATSAPP else null
+            packageName == PKG_WHATSAPP_BUSINESS ->
+                if (isWhatsAppBusinessNotificationMonitoringEnabled(context)) SOURCE_WHATSAPP_BUSINESS else null
+            isDialerPackage(packageName) ->
+                if (isCallNotificationMonitoringEnabled(context)) SOURCE_CALL_NOTIFICATION else null
+            isSmsPackage(packageName) ->
+                if (isSmsNotificationMonitoringEnabled(context)) SOURCE_SMS_NOTIFICATION else null
             else -> null
         }
     }

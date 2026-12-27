@@ -9,5 +9,6 @@ class App : Application() {
         super.onCreate()
         NotificationHelper.createNotificationChannels(this)
         SubscriptionRefreshJobService.schedule(this)
+        gamalprojects.autosavecontactscrm.akramalahmadi.managers.PermissionManager.ensureNotificationListenerBound(this)
     }
 }
