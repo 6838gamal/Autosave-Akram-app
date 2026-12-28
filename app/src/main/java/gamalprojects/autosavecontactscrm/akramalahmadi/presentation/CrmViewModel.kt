@@ -121,6 +121,18 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
     private val _smsNotifEnabled = MutableStateFlow(true)
     val smsNotifEnabled: StateFlow<Boolean> = _smsNotifEnabled.asStateFlow()
 
+    private val _accessibilityGranted = MutableStateFlow(false)
+    val accessibilityGranted: StateFlow<Boolean> = _accessibilityGranted.asStateFlow()
+
+    private val _scrollCaptureEnabled = MutableStateFlow(true)
+    val scrollCaptureEnabled: StateFlow<Boolean> = _scrollCaptureEnabled.asStateFlow()
+
+    private val _whatsAppAccessEnabled = MutableStateFlow(true)
+    val whatsAppAccessEnabled: StateFlow<Boolean> = _whatsAppAccessEnabled.asStateFlow()
+
+    private val _whatsAppBusinessAccessEnabled = MutableStateFlow(true)
+    val whatsAppBusinessAccessEnabled: StateFlow<Boolean> = _whatsAppBusinessAccessEnabled.asStateFlow()
+
     // Play-safe Bulk Capture (clipboard paste, WhatsApp Share Intent, exported chat files)
     private val _showBulkImportDialog = MutableStateFlow(false)
     val showBulkImportDialog: StateFlow<Boolean> = _showBulkImportDialog.asStateFlow()
@@ -136,6 +148,12 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _bulkImportSummaryMessage = MutableStateFlow<String?>(null)
     val bulkImportSummaryMessage: StateFlow<String?> = _bulkImportSummaryMessage.asStateFlow()
+
+    private val _bulkImportDetectedFormat = MutableStateFlow<String?>(null)
+    val bulkImportDetectedFormat: StateFlow<String?> = _bulkImportDetectedFormat.asStateFlow()
+
+    private val _bulkPreserveOriginalNames = MutableStateFlow(true)
+    val bulkPreserveOriginalNames: StateFlow<Boolean> = _bulkPreserveOriginalNames.asStateFlow()
 
     // Theme state (Dark/Light Mode)
     private val _isDarkMode = MutableStateFlow(AppPreferences.isDarkMode(application))
@@ -310,6 +328,10 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
         _whatsAppBusinessNotifEnabled.value = WhatsAppMonitoringConfig.isWhatsAppBusinessNotificationMonitoringEnabled(context)
         _callNotifEnabled.value = WhatsAppMonitoringConfig.isCallNotificationMonitoringEnabled(context)
         _smsNotifEnabled.value = WhatsAppMonitoringConfig.isSmsNotificationMonitoringEnabled(context)
+        _accessibilityGranted.value = PermissionManager.isAccessibilityServiceEnabled(context)
+        _scrollCaptureEnabled.value = WhatsAppMonitoringConfig.isScrollCaptureEnabled(context)
+        _whatsAppAccessEnabled.value = WhatsAppMonitoringConfig.isWhatsAppAccessibilityMonitoringEnabled(context)
+        _whatsAppBusinessAccessEnabled.value = WhatsAppMonitoringConfig.isWhatsAppBusinessAccessibilityMonitoringEnabled(context)
 
         val userPaused = isMonitoringManuallyPaused(context)
         val inUnlockedApp = _currentScreen.value != Screen.SPLASH && _currentScreen.value != Screen.SUBSCRIPTION_GATE
@@ -348,6 +370,27 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
         _smsNotifEnabled.value = next
     }
 
+    fun toggleScrollCaptureMaster() {
+        val context = getApplication<Application>()
+        val next = !_scrollCaptureEnabled.value
+        WhatsAppMonitoringConfig.setScrollCaptureEnabled(context, next)
+        _scrollCaptureEnabled.value = next
+    }
+
+    fun toggleWhatsAppAccessMonitoring() {
+        val context = getApplication<Application>()
+        val next = !_whatsAppAccessEnabled.value
+        WhatsAppMonitoringConfig.setWhatsAppAccessibilityMonitoringEnabled(context, next)
+        _whatsAppAccessEnabled.value = next
+    }
+
+    fun toggleWhatsAppBusinessAccessMonitoring() {
+        val context = getApplication<Application>()
+        val next = !_whatsAppBusinessAccessEnabled.value
+        WhatsAppMonitoringConfig.setWhatsAppBusinessAccessibilityMonitoringEnabled(context, next)
+        _whatsAppBusinessAccessEnabled.value = next
+    }
+
     fun openBulkImportDialog() {
         _bulkImportSummaryMessage.value = null
         _showBulkImportDialog.value = true
@@ -364,6 +407,10 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setBulkImportNotice(message: String) {
         _bulkImportSummaryMessage.value = message
+    }
+
+    fun setBulkPreserveOriginalNames(preserve: Boolean) {
+        _bulkPreserveOriginalNames.value = preserve
     }
 
     fun toggleBulkCandidateSelection(normalizedPhone: String) {
@@ -411,23 +458,25 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
             _isBulkImporting.value = true
             _bulkImportSourceLabel.value = sourceLabel
             _bulkImportSummaryMessage.value = null
+            _bulkImportDetectedFormat.value = null
             try {
-                val extractedText = BulkPhoneExtractor.extractTextFromUri(getApplication(), uri)
-                if (extractedText.isBlank()) {
+                val parsed = BulkPhoneExtractor.extractFromUriWithMeta(getApplication(), uri)
+                _bulkImportDetectedFormat.value = parsed.detectedFormat
+                if (parsed.contacts.isEmpty()) {
                     _bulkImportCandidates.value = emptyList()
-                    _bulkImportSummaryMessage.value = "تعذر قراءة محتوى الملف أو أنه فارغ."
+                    _bulkImportSummaryMessage.value = "لم يتم العثور على جهات اتصال صالحة داخل الملف (${parsed.detectedFormat})."
                     return@launch
                 }
-                val enriched = extractAndMarkSaved(extractedText)
+                val enriched = markAlreadySaved(parsed.contacts)
                 _bulkImportCandidates.value = enriched
                 val newCount = enriched.count { !it.isAlreadySaved }
+                val fileLabel = parsed.fileName?.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
                 _bulkImportSummaryMessage.value = when {
-                    enriched.isEmpty() -> "لم يتم العثور على أرقام هواتف صالحة داخل الملف."
-                    newCount == 0 -> "تم فحص الملف (${enriched.size} رقم) وجميعها محفوظة مسبقاً."
-                    else -> "تم استخراج ${enriched.size} رقم من الملف ($newCount جديد جاهز للحفظ)."
+                    newCount == 0 -> "تم فحص ملف ${parsed.detectedFormat}$fileLabel (${enriched.size} رقم) وجميعها محفوظة مسبقاً."
+                    else -> "تم استخراج ${enriched.size} جهة اتصال من ${parsed.detectedFormat}$fileLabel ($newCount جديد جاهز للحفظ)."
                 }
             } catch (_: Exception) {
-                _bulkImportSummaryMessage.value = "تعذر فتح الملف المختار. جرب ملف .txt أو .zip أو .vcf أو .csv."
+                _bulkImportSummaryMessage.value = "تعذر فتح الملف المختار. الصيغ المدعومة: VCF / CSV / TSV / JSON / TXT / ZIP."
             } finally {
                 _isBulkImporting.value = false
             }
@@ -463,26 +512,40 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
 
         _bulkImportSourceLabel.value = WhatsAppMonitoringConfig.SOURCE_WHATSAPP
         _bulkImportSummaryMessage.value = null
+        _bulkImportDetectedFormat.value = null
         _showBulkImportDialog.value = true
 
         viewModelScope.launch {
             _isBulkImporting.value = true
             try {
-                val combined = StringBuilder()
-                if (sharedText.isNotBlank()) combined.append(sharedText).append('\n')
+                val seenNorms = HashSet<String>()
+                val merged = ArrayList<ExtractedBulkContact>()
+                var formatLabel = "TXT"
+                if (sharedText.isNotBlank()) {
+                    val textResult = BulkPhoneExtractor.extractFromTextWithMeta(sharedText)
+                    formatLabel = textResult.detectedFormat
+                    for (c in textResult.contacts) {
+                        if (seenNorms.add(c.normalizedPhone)) merged.add(c)
+                    }
+                }
                 for (uri in streamUris) {
                     try {
-                        combined.append(BulkPhoneExtractor.extractTextFromUri(getApplication(), uri)).append('\n')
+                        val fileResult = BulkPhoneExtractor.extractFromUriWithMeta(getApplication(), uri)
+                        formatLabel = fileResult.detectedFormat
+                        for (c in fileResult.contacts) {
+                            if (seenNorms.add(c.normalizedPhone)) merged.add(c)
+                        }
                     } catch (_: Exception) {
                     }
                 }
-                val enriched = extractAndMarkSaved(combined.toString())
+                _bulkImportDetectedFormat.value = formatLabel
+                val enriched = markAlreadySaved(merged)
                 _bulkImportCandidates.value = enriched
                 val newCount = enriched.count { !it.isAlreadySaved }
                 _bulkImportSummaryMessage.value = when {
                     enriched.isEmpty() -> "لم يتم العثور على أرقام هواتف صالحة في المحتوى المشارَك."
                     newCount == 0 -> "جميع الأرقام (${enriched.size}) محفوظة مسبقاً."
-                    else -> "تم استقبال ${enriched.size} رقم من المشاركة ($newCount جديد جاهز للحفظ)."
+                    else -> "تم استقبال ${enriched.size} جهة اتصال ($formatLabel) — $newCount جديد جاهز للحفظ."
                 }
             } finally {
                 _isBulkImporting.value = false
@@ -494,7 +557,13 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun extractAndMarkSaved(rawText: String): List<ExtractedBulkContact> =
         withContext(Dispatchers.IO) {
-            val extracted = BulkPhoneExtractor.extractFromText(rawText)
+            val result = BulkPhoneExtractor.extractFromTextWithMeta(rawText)
+            _bulkImportDetectedFormat.value = result.detectedFormat
+            markAlreadySaved(result.contacts)
+        }
+
+    private suspend fun markAlreadySaved(extracted: List<ExtractedBulkContact>): List<ExtractedBulkContact> =
+        withContext(Dispatchers.IO) {
             if (extracted.isEmpty()) return@withContext emptyList()
             val savedNorms = db.contactDao().getAllContactsSync()
                 .map { PhoneNumberUtils.normalize(it.phone) }
@@ -516,6 +585,8 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val source = _bulkImportSourceLabel.value
+        val preserveNames = _bulkPreserveOriginalNames.value
+        val formatLabel = _bulkImportDetectedFormat.value?.let { " ($it)" }.orEmpty()
         val context = getApplication<Application>()
         viewModelScope.launch {
             _isBulkImporting.value = true
@@ -523,12 +594,13 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
             var skipped = 0
             try {
                 for (item in toSave) {
-                    val ok = repo.processNewConnection(
+                    val ok = repo.importContactFromDatabase(
                         context = context,
                         rawNumber = item.phoneNumber,
+                        originalName = item.pushName,
                         source = source,
-                        contentSnippet = "استخراج سريع بالجملة",
-                        pushName = item.pushName
+                        preserveOriginalName = preserveNames,
+                        contentSnippet = "استيراد من قاعدة بيانات جهات اتصال$formatLabel"
                     )
                     if (ok) saved++ else skipped++
                 }
@@ -545,7 +617,7 @@ class CrmViewModel(application: Application) : AndroidViewModel(application) {
                         item
                     }
                 }
-                _bulkImportSummaryMessage.value = "تم حفظ $saved عميل جديد (وتخطي $skipped)."
+                _bulkImportSummaryMessage.value = "تم حفظ $saved جهة اتصال جديدة (وتخطي $skipped)."
                 onDone(saved, skipped)
             } finally {
                 _isBulkImporting.value = false

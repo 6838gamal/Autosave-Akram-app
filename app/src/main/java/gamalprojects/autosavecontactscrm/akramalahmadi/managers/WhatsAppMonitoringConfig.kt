@@ -23,9 +23,12 @@ object WhatsAppMonitoringConfig {
 
     private const val PREFS_NAME = "whatsapp_monitoring_prefs"
     private const val KEY_WA_NOTIF = "monitor_whatsapp_notif"
+    private const val KEY_WA_ACCESS = "monitor_whatsapp_access"
     private const val KEY_W4B_NOTIF = "monitor_whatsapp_business_notif"
+    private const val KEY_W4B_ACCESS = "monitor_whatsapp_business_access"
     private const val KEY_CALL_NOTIF = "monitor_call_notif"
     private const val KEY_SMS_NOTIF = "monitor_sms_notif"
+    private const val KEY_SCROLL_CAPTURE_MASTER = "scroll_capture_master_enabled"
 
     private val KNOWN_DIALER_PACKAGES = setOf(
         "com.google.android.dialer",
@@ -116,6 +119,29 @@ object WhatsAppMonitoringConfig {
         prefs(context).edit().putBoolean(KEY_SMS_NOTIF, enabled).apply()
     }
 
+    // --- Independent Accessibility Scroll Capture Switches ---
+
+    fun isScrollCaptureEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SCROLL_CAPTURE_MASTER, true)
+
+    fun setScrollCaptureEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SCROLL_CAPTURE_MASTER, enabled).apply()
+    }
+
+    fun isWhatsAppAccessibilityMonitoringEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_WA_ACCESS, true)
+
+    fun setWhatsAppAccessibilityMonitoringEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_WA_ACCESS, enabled).apply()
+    }
+
+    fun isWhatsAppBusinessAccessibilityMonitoringEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_W4B_ACCESS, true)
+
+    fun setWhatsAppBusinessAccessibilityMonitoringEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_W4B_ACCESS, enabled).apply()
+    }
+
     fun isDialerPackage(packageName: String?): Boolean {
         val pkg = packageName?.lowercase()?.trim() ?: return false
         if (pkg in KNOWN_DIALER_PACKAGES) return true
@@ -144,6 +170,18 @@ object WhatsAppMonitoringConfig {
                 if (isCallNotificationMonitoringEnabled(context)) SOURCE_CALL_NOTIFICATION else null
             isSmsPackage(packageName) ->
                 if (isSmsNotificationMonitoringEnabled(context)) SOURCE_SMS_NOTIFICATION else null
+            else -> null
+        }
+    }
+
+    fun resolveAccessibilitySourceIfEnabled(context: Context, packageName: String?): String? {
+        if (packageName.isNullOrBlank()) return null
+        if (!isScrollCaptureEnabled(context)) return null
+        return when (packageName) {
+            PKG_WHATSAPP ->
+                if (isWhatsAppAccessibilityMonitoringEnabled(context)) SOURCE_WHATSAPP else null
+            PKG_WHATSAPP_BUSINESS ->
+                if (isWhatsAppBusinessAccessibilityMonitoringEnabled(context)) SOURCE_WHATSAPP_BUSINESS else null
             else -> null
         }
     }

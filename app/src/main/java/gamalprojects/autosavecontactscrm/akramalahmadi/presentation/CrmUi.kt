@@ -909,6 +909,8 @@ fun DashboardScreen(
     val w4bNotifEnabled by viewModel.whatsAppBusinessNotifEnabled.collectAsStateWithLifecycle()
     val callNotifEnabled by viewModel.callNotifEnabled.collectAsStateWithLifecycle()
     val smsNotifEnabled by viewModel.smsNotifEnabled.collectAsStateWithLifecycle()
+    val accessibilityGranted by viewModel.accessibilityGranted.collectAsStateWithLifecycle()
+    val scrollCaptureEnabled by viewModel.scrollCaptureEnabled.collectAsStateWithLifecycle()
 
     LaunchedEffect(key1 = true) {
         viewModel.checkAllPermissionStates()
@@ -1201,6 +1203,19 @@ fun DashboardScreen(
                         onClick = goToPermissions
                     )
                     Divider(modifier = Modifier.padding(vertical = 8.dp))
+                    val scrollCaptureActive = accessibilityGranted && scrollCaptureEnabled
+                    IntegrationStatusItemRow(
+                        title = tr("الحفظ أثناء التمرير (واتساب والأعمال)", "Scroll Capture (WhatsApp)"),
+                        statusText = when {
+                            scrollCaptureActive -> tr("مفعل ومستقر", "Active & Ready")
+                            accessibilityGranted && !scrollCaptureEnabled -> tr("متوقف يدوياً", "Paused Manually")
+                            else -> tr("اختياري — يحتاج تفعيل", "Optional — Needs Activation")
+                        },
+                        isActive = scrollCaptureActive,
+                        isManuallyPaused = accessibilityGranted && !scrollCaptureEnabled,
+                        onClick = goToPermissions
+                    )
+                    Divider(modifier = Modifier.padding(vertical = 8.dp))
                     IntegrationStatusItemRow(
                         title = tr("الالتقاط السريع (لصق / مشاركة / ملف واتساب)", "Quick Bulk Capture (Paste / Share / File)"),
                         statusText = tr("متاح وآمن", "Ready & Safe"),
@@ -1404,6 +1419,27 @@ fun SavedContactsScreen(viewModel: CrmViewModel) {
                         modifier = Modifier.testTag("contacts_filter_$src")
                     )
                 }
+            }
+
+            FilledTonalButton(
+                onClick = { viewModel.openBulkImportDialog() },
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("contacts_quick_import_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.FileUpload,
+                    contentDescription = tr("استيراد جهات اتصال", "Import Contacts"),
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = tr("استيراد", "Import"),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             FilledTonalButton(
@@ -2220,6 +2256,11 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
     val w4bNotifEnabled by viewModel.whatsAppBusinessNotifEnabled.collectAsStateWithLifecycle()
     val callNotifEnabled by viewModel.callNotifEnabled.collectAsStateWithLifecycle()
     val smsNotifEnabled by viewModel.smsNotifEnabled.collectAsStateWithLifecycle()
+    val accessibilityGranted by viewModel.accessibilityGranted.collectAsStateWithLifecycle()
+    val scrollCaptureEnabled by viewModel.scrollCaptureEnabled.collectAsStateWithLifecycle()
+    val waAccessEnabled by viewModel.whatsAppAccessEnabled.collectAsStateWithLifecycle()
+    val w4bAccessEnabled by viewModel.whatsAppBusinessAccessEnabled.collectAsStateWithLifecycle()
+    var showAccessibilityDisclosure by remember { mutableStateOf(false) }
 
     // Setup permission launcher
     val launcher = rememberLauncherForActivityResult(
@@ -2541,6 +2582,118 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
         }
 
         item {
+            val isScrollActive = accessibilityGranted && scrollCaptureEnabled
+            val statusColor = when {
+                isScrollActive -> Color(0xFF10B981)
+                accessibilityGranted && !scrollCaptureEnabled -> Color(0xFF64748B)
+                else -> Color(0xFFF59E0B)
+            }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("scroll_capture_card")
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "خدمة الحفظ أثناء التمرير",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                text = when {
+                                    isScrollActive -> "مفعّلة وتعمل داخل واتساب وواتساب الأعمال فقط"
+                                    accessibilityGranted && !scrollCaptureEnabled -> "الصلاحية مفعّلة — التمرير متوقف مؤقتاً"
+                                    else -> "غير مفعّلة من إعدادات إمكانية الوصول بالنظام"
+                                },
+                                fontSize = 11.sp,
+                                color = statusColor,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = scrollCaptureEnabled,
+                            onCheckedChange = { viewModel.toggleScrollCaptureMaster() },
+                            modifier = Modifier.testTag("switch_scroll_capture_master")
+                        )
+                    }
+
+                    Divider()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "التمرير في واتساب (WhatsApp)",
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = waAccessEnabled,
+                            onCheckedChange = { viewModel.toggleWhatsAppAccessMonitoring() },
+                            enabled = scrollCaptureEnabled,
+                            modifier = Modifier.testTag("switch_whatsapp_access")
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "التمرير في واتساب الأعمال (Business)",
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = w4bAccessEnabled,
+                            onCheckedChange = { viewModel.toggleWhatsAppBusinessAccessMonitoring() },
+                            enabled = scrollCaptureEnabled,
+                            modifier = Modifier.testTag("switch_whatsapp_business_access")
+                        )
+                    }
+
+                    Button(
+                        onClick = { showAccessibilityDisclosure = true },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_enable_accessibility_scroll")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SettingsAccessibility,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (accessibilityGranted) {
+                                "إدارة صلاحية إمكانية الوصول"
+                            } else {
+                                "تفعيل الحفظ أثناء التمرير"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -2557,12 +2710,12 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "الالتقاط السريع للجملة (بديل آمن للتمرير)",
+                                text = "الالتقاط السريع للجملة (إضافة مساعدة)",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
                             )
                             Text(
-                                text = "متوافق بالكامل مع سياسات جوجل وPlay Protect",
+                                text = "لصق نص، مشاركة مباشرة، أو استيراد ملف دردشة واتساب",
                                 fontSize = 11.sp,
                                 color = Color(0xFF10B981),
                                 fontWeight = FontWeight.SemiBold
@@ -2576,7 +2729,7 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
                     }
 
                     Text(
-                        text = "• الصق أي رسالة أو قائمة أرقام من واتساب لاستخراج وحفظ جميع الأرقام الجديدة دفعة واحدة.\n• شارك رسالة أو تصدير محادثة من واتساب مباشرةً إلى التطبيق.\n• استورد ملفات الدردشة (.txt / .zip / .vcf / .csv) دون أي صلاحيات تخزين أو إمكانية وصول.",
+                        text = "• الصق أي رسالة أو قائمة أرقام من واتساب لاستخراج وحفظ جميع الأرقام الجديدة دفعة واحدة.\n• شارك رسالة أو تصدير محادثة من واتساب مباشرةً إلى التطبيق.\n• استورد ملفات الدردشة (.txt / .zip / .vcf / .csv) دون أي صلاحيات تخزين.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                         lineHeight = 18.sp
@@ -2605,6 +2758,67 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
                 }
             }
         }
+    }
+
+    if (showAccessibilityDisclosure) {
+        AlertDialog(
+            onDismissRequest = { showAccessibilityDisclosure = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.SettingsAccessibility,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = "تفعيل الحفظ أثناء التمرير",
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "• تعمل هذه الخدمة حصراً داخل واتساب وواتساب الأعمال فقط لالتقاط وحفظ أرقام الهواتف غير المحفوظة الظاهرة على الشاشة أثناء التمرير.",
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = "• لا تصل الخدمة إلى أي تطبيقات أخرى أو كلمات مرور، ولا تقوم بأي نقرات أو إيماءات نيابةً عنك.",
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = "• تنبيه مهم: على أندرويد 13 فأحدث قد يظهر خيار الإعدادات مقيداً؛ افتح (معلومات التطبيق ← القائمة ⋮ ← السماح بالإعدادات المقيدة) ثم عد لتفعيل «الحفظ أثناء التمرير (الأحمدي)».",
+                        fontSize = 12.sp,
+                        color = Color(0xFFF59E0B)
+                    )
+                    Text(
+                        text = "• كما قد يظهر تحذير من Play Protect عند التثبيت من خارج متجر Google Play.",
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showAccessibilityDisclosure = false
+                        PermissionManager.openAccessibilitySettings(context)
+                    },
+                    modifier = Modifier.testTag("btn_confirm_open_accessibility")
+                ) {
+                    Text("موافق وفتح الإعدادات")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showAccessibilityDisclosure = false },
+                    modifier = Modifier.testTag("btn_cancel_accessibility_disclosure")
+                ) {
+                    Text("إلغاء")
+                }
+            }
+        )
     }
 }
 

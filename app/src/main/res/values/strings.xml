@@ -33,6 +33,8 @@
     <string name="perm_desc_contacts">حفظ جهات الاتصال مباشرة داخل دليل الهاتف وربطها بالأسماء التلقائية.</string>
     <string name="perm_desc_calls">فرز المكالمات الواردة بشكل آمن لاستخراج وحفظ جهات الاتصال غير المسجلة تلقائياً.</string>
     <string name="perm_desc_notification_listener">رصد إشعارات تطبيق واتساب وواتساب الأعمال لحفظ الأرقام الجديدة تلقائياً.</string>
+    <string name="accessibility_service_label">الحفظ أثناء التمرير (الأحمدي)</string>
+    <string name="accessibility_service_description">تعمل هذه الخدمة حصراً داخل واتساب وواتساب الأعمال لالتقاط وحفظ أرقام العملاء غير المسجلة أثناء التمرير في قوائم المحادثات والمجموعات فقط، دون الوصول إلى أي تطبيقات أخرى.</string>
 
     <!-- Settings Items -->
     <string name="setting_theme">مظهر التطبيق</string>

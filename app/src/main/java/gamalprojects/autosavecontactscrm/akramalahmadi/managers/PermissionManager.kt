@@ -144,4 +144,39 @@ object PermissionManager {
         } catch (_: Exception) {
         }
     }
+
+    /**
+     * Checks whether AutoSaveAccessibilityService is enabled in Android Accessibility Settings.
+     */
+    fun isAccessibilityServiceEnabled(context: Context): Boolean {
+        return try {
+            val expectedComponent = ComponentName(
+                context.applicationContext,
+                gamalprojects.autosavecontactscrm.akramalahmadi.services.AutoSaveAccessibilityService::class.java
+            ).flattenToString()
+            val enabledServices = Settings.Secure.getString(
+                context.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            ) ?: return false
+            enabledServices.split(':').any { entry ->
+                val cn = ComponentName.unflattenFromString(entry)
+                cn != null && cn.flattenToString().equals(expectedComponent, ignoreCase = true)
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Opens Android Accessibility Settings so the user can manually enable scroll capture.
+     */
+    fun openAccessibilitySettings(context: Context) {
+        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+        }
+    }
 }

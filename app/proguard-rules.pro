@@ -85,6 +85,7 @@
 -keep class * extends android.app.Service { *; }
 -keep class * extends android.service.notification.NotificationListenerService { *; }
 -keep class * extends android.telecom.CallScreeningService { *; }
+-keep class * extends android.accessibilityservice.AccessibilityService { *; }
 -keep class * extends android.app.job.JobService { *; }
 
 # ============================================================

@@ -82,6 +82,104 @@ class ContactsRepository(
     }
 
     /**
+     * Imports a contact from a user-selected database file (VCF, CSV, TSV, JSON, TXT, ZIP),
+     * optionally keeping its original name from the file while still enforcing deduplication,
+     * blocklist, subscription quota, native phonebook sync, audit logging, and cloud sync.
+     */
+    suspend fun importContactFromDatabase(
+        context: Context,
+        rawNumber: String,
+        originalName: String?,
+        source: String,
+        preserveOriginalName: Boolean,
+        contentSnippet: String = "استيراد من ملف قاعدة بيانات"
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (!preserveOriginalName || originalName.isNullOrBlank()) {
+            return@withContext processNewConnection(
+                context = context,
+                rawNumber = rawNumber,
+                source = source,
+                contentSnippet = contentSnippet,
+                pushName = originalName
+            )
+        }
+
+        val cleaned = PhoneNumberUtils.cleanNumber(rawNumber)
+        if (cleaned.length < 7) return@withContext false
+        val normalized = PhoneNumberUtils.normalize(rawNumber)
+        if (normalized.length < 7) return@withContext false
+
+        saveMutex.withLock {
+            if (AppPreferences.isNumberBlocked(context, rawNumber)) return@withLock false
+
+            val existingContact = contactDao.getContactByPhone(normalized)?.takeIf {
+                PhoneNumberUtils.areNumbersEqual(it.originalPhone.ifBlank { it.phone }, rawNumber)
+            } ?: contactDao.getAllContactsSync().firstOrNull {
+                PhoneNumberUtils.areNumbersEqual(it.originalPhone.ifBlank { it.phone }, rawNumber)
+            }
+            if (existingContact != null) return@withLock false
+
+            if (!subscriptionRepo.canSaveNewContact()) {
+                return@withLock false
+            }
+
+            val finalName = originalName.trim().take(60)
+            val collidedRow = contactDao.getContactByPhone(normalized)
+            val storagePhone = if (collidedRow != null &&
+                !PhoneNumberUtils.areNumbersEqual(collidedRow.originalPhone.ifBlank { collidedRow.phone }, rawNumber)
+            ) {
+                PhoneNumberUtils.cleanNumber(PhoneNumberUtils.toE164(rawNumber))
+            } else {
+                normalized
+            }
+
+            val candidateContact = Contact(
+                name = finalName,
+                phone = storagePhone,
+                originalPhone = rawNumber,
+                source = source,
+                isSyncedToPhone = false
+            )
+            val insertedRowId = contactDao.insertContactIfAbsent(candidateContact)
+            if (insertedRowId <= 0L) return@withLock false
+
+            val existingNative = nativeContacts.findNativeContactsByNumber(context, rawNumber)
+            val isSynced = if (existingNative.isNotEmpty()) {
+                true
+            } else {
+                val googleSyncEnabled = settingDao.getSetting("google_sync_enabled")?.value == "1"
+                val gmailAccount = settingDao.getSetting("gmail_account")?.value ?: ""
+                if (googleSyncEnabled && gmailAccount.isNotBlank()) {
+                    nativeContacts.saveToGoogleContacts(context, finalName, rawNumber, gmailAccount)
+                } else {
+                    nativeContacts.saveToNativeContacts(context, finalName, rawNumber)
+                }
+            }
+
+            val finalContact = candidateContact.copy(
+                id = insertedRowId.toInt(),
+                isSyncedToPhone = isSynced
+            )
+            if (isSynced) {
+                contactDao.updateContact(finalContact)
+            }
+
+            logEntryDao.insertLog(
+                LogEntry(
+                    phone = rawNumber,
+                    source = source,
+                    status = "تم الاستيراد",
+                    details = "تم استيراد جهة الاتصال ($finalName) برقم $rawNumber بنجاح. المزامنة للهاتف: ${if (isSynced) "مكتمل" else "فشل"}"
+                )
+            )
+
+            subscriptionRepo.recordContactSaved(context)
+            subscriptionRepo.syncSingleClientToDatabase(context, finalContact, isDeleted = false)
+            true
+        }
+    }
+
+    /**
      * Engine's unified point of processing for any newly captured number.
      * Guarantees each phone number is saved and logged ONCE only, and optionally renames
      * existing native/WhatsApp contacts whose display name violates the configured app format.

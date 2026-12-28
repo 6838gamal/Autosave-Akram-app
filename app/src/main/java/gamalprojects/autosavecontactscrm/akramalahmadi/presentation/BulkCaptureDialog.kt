@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,6 +75,8 @@ fun BulkCaptureDialog(
     val isBusy by viewModel.isBulkImporting.collectAsStateWithLifecycle()
     val sourceLabel by viewModel.bulkImportSourceLabel.collectAsStateWithLifecycle()
     val summaryMessage by viewModel.bulkImportSummaryMessage.collectAsStateWithLifecycle()
+    val detectedFormat by viewModel.bulkImportDetectedFormat.collectAsStateWithLifecycle()
+    val preserveOriginalNames by viewModel.bulkPreserveOriginalNames.collectAsStateWithLifecycle()
 
     var rawText by remember { mutableStateOf("") }
 
@@ -144,13 +147,13 @@ fun BulkCaptureDialog(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "الالتقاط السريع للجملة",
+                                text = "استيراد جهات الاتصال والرسائل",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 16.sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "بديل آمن ومتوافق مع جوجل لاستخراج الأرقام",
+                                text = "يدعم VCF (v2.1/3/4) • CSV • TSV • JSON • TXT • ZIP",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -233,10 +236,12 @@ fun BulkCaptureDialog(
                         onClick = {
                             filePickerLauncher.launch(
                                 arrayOf(
-                                    "text/plain",
-                                    "text/csv",
                                     "text/x-vcard",
                                     "text/vcard",
+                                    "text/csv",
+                                    "text/tab-separated-values",
+                                    "application/json",
+                                    "text/plain",
                                     "application/zip",
                                     "*/*"
                                 )
@@ -256,12 +261,47 @@ fun BulkCaptureDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "ملف واتساب",
+                            text = "ملف VCF/CSV",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
                     }
+                }
+
+                // Toggle: keep original contact names from VCF/CSV/JSON vs sequential app prefix
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "الاحتفاظ بالأسماء الأصلية من الملف",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (preserveOriginalNames) {
+                                "يُحفظ كل عميل باسمه الموجود داخل ملف VCF/CSV/JSON"
+                            } else {
+                                "يُعاد تسمية الجميع تلقائياً بصيغة التطبيق (عميل 1، 2...)"
+                            },
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = preserveOriginalNames,
+                        onCheckedChange = { viewModel.setBulkPreserveOriginalNames(it) },
+                        enabled = !isBusy,
+                        modifier = Modifier.testTag("bulk_capture_preserve_names_switch")
+                    )
                 }
 
                 // Multi-line text input for manual paste or inspection
@@ -352,7 +392,10 @@ fun BulkCaptureDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "المكتشف: ${candidates.size} (جديد: $newCount)",
+                            text = buildString {
+                                if (!detectedFormat.isNullOrBlank()) append("[$detectedFormat] ")
+                                append("المكتشف: ${candidates.size} (جديد: $newCount)")
+                            },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
