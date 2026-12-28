@@ -148,21 +148,17 @@ fun SubscriptionGateScreen(
     }
 
     val submitAction = {
-        if (codeInput.isBlank() && accountInput.isNotBlank()) {
-            syncAccountAction()
-        } else {
-            subscriptionViewModel.submitSubscriptionCode(
-                code = codeInput,
-                accountInput = accountInput,
-                requireAccountBinding = needsAccountBinding
-            ) {
-                Toast.makeText(
-                    context,
-                    trText(appLanguage, "تم تفعيل الاشتراك بنجاح!", "Subscription activated successfully!"),
-                    Toast.LENGTH_SHORT
-                ).show()
-                onUnlocked()
-            }
+        subscriptionViewModel.submitSubscriptionCode(
+            code = codeInput,
+            accountInput = "",
+            requireAccountBinding = false
+        ) {
+            Toast.makeText(
+                context,
+                trText(appLanguage, "تم تفعيل الاشتراك بنجاح!", "Subscription activated successfully!"),
+                Toast.LENGTH_SHORT
+            ).show()
+            onUnlocked()
         }
     }
 
@@ -592,6 +588,8 @@ fun SubscriptionGateScreen(
                         }
                     }
 
+                    // Temporarily disabled per user request: phone number input hidden on activation screen
+                    /*
                     if (needsAccountBinding) {
                         Text(
                             text = tr("رقم الجوال (لحفظ واستعادة الاشتراك)", "Phone Number (Required for Recovery)"),
@@ -687,6 +685,7 @@ fun SubscriptionGateScreen(
                             }
                         }
                     }
+                    */
 
                     Text(
                         text = tr("كود الاشتراك", "Subscription Code"),
@@ -902,6 +901,8 @@ fun SubscriptionGateScreen(
                         }
                     }
 
+                    // Temporarily disabled per user request: phone recovery button hidden
+                    /*
                     if (onOpenIdentityRecovery != null) {
                         Spacer(modifier = Modifier.height(4.dp))
                         OutlinedButton(
@@ -921,6 +922,7 @@ fun SubscriptionGateScreen(
                             )
                         }
                     }
+                    */
 
                     AnimatedVisibility(
                         visible = !reviewNotice.isNullOrBlank(),

@@ -113,6 +113,9 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
         .map { it?.accountStatus == SubscriptionConstants.ACCOUNT_STATUS_SUSPENDED }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    // Temporarily disabled per user request: no forced migration phone-number prompt
+    val needsAccountMigrationPrompt: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
+    /*
     val needsAccountMigrationPrompt: StateFlow<Boolean> = combine(
         currentProfile,
         _activeSubscription
@@ -122,6 +125,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
             prof.accountStatus == SubscriptionConstants.ACCOUNT_STATUS_ACTIVE &&
             (!prof.activeCode.isNullOrBlank() || prof.subscriptionExpiresAt != null || activeSub != null)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    */
 
     private val _pendingRecoverySecretDialog = MutableStateFlow<String?>(null)
     val pendingRecoverySecretDialog: StateFlow<String?> = _pendingRecoverySecretDialog.asStateFlow()
@@ -177,6 +181,9 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     private val _startupAccountPromptDeferredForSession = MutableStateFlow(false)
     val startupAccountPromptDeferredForSession: StateFlow<Boolean> = _startupAccountPromptDeferredForSession.asStateFlow()
 
+    // Temporarily disabled per user request: do not show phone/email entry dialog on startup
+    val shouldShowStartupAccountPrompt: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
+    /*
     val shouldShowStartupAccountPrompt: StateFlow<Boolean> = combine(
         boundRecoveryContact,
         _startupAccountPromptDismissed,
@@ -195,6 +202,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
         AppPreferences.getBoundRecoveryContact(application) == null &&
             !AppPreferences.isStartupAccountPromptDismissed(application)
     )
+    */
 
     private val _isSubmittingStartupAccount = MutableStateFlow(false)
     val isSubmittingStartupAccount: StateFlow<Boolean> = _isSubmittingStartupAccount.asStateFlow()
@@ -629,7 +637,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     fun submitSubscriptionCode(
         code: String,
         accountInput: String = "",
-        requireAccountBinding: Boolean = true,
+        requireAccountBinding: Boolean = false,
         onUnlocked: () -> Unit
     ) {
         val currentActive = _activeSubscription.value
@@ -668,12 +676,16 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
                         if (AppPreferences.isCloudContactsSyncEnabled(getApplication())) {
                             repo.syncAllClientsToDatabase(getApplication())
                         }
+                        // Temporarily skip one-time recovery secret dialog per user request
+                        /*
                         if (!result.generatedRecoverySecret.isNullOrBlank()) {
                             pendingAfterSecretConfirmed = onUnlocked
                             _pendingRecoverySecretDialog.value = result.generatedRecoverySecret
                         } else {
                             onUnlocked()
                         }
+                        */
+                        onUnlocked()
                     }
                     is ActivationResult.Failure -> {
                         _identitySnapshot.value = UserIdentityManager.getCachedSnapshot(getApplication())

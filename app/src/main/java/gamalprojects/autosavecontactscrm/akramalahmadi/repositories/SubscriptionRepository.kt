@@ -173,6 +173,7 @@ data class ActiveSubscriptionInfo(
     val restoreCount: Int = 0
 ) {
     fun isExpired(now: Long = System.currentTimeMillis()): Boolean {
+        if (isLifetime) return false
         val exp = expiresAt ?: return true
         return now >= exp
     }
@@ -747,7 +748,7 @@ class SubscriptionRepository(
 
                     if (entity == null || !entity.isSubscribed || !entity.isActive || isSuspended || isExpiredStatus || isClockTampered || transferredAway) {
                         null
-                    } else if (effectiveExpiresAt == null || now >= effectiveExpiresAt) {
+                    } else if (!entity.isLifetime && (effectiveExpiresAt == null || now >= effectiveExpiresAt)) {
                         null
                     } else if (entity.maxContacts != null && entity.maxContacts > 0 && entity.usedContacts >= entity.maxContacts) {
                         null
@@ -1598,16 +1599,16 @@ class SubscriptionRepository(
                     authorization = authHeader,
                     apiKey = apiKeyHeader,
                     request = SubscriptionConnectRequest(
-                        userId = snapshot.userId,
+                        userId = snapshot.userId.ifBlank { "unknown" },
                         deviceId = deviceId,
-                        androidId = snapshot.androidId,
-                        installUuid = snapshot.installUuid,
-                        publicIp = snapshot.publicIp,
-                        localIp = snapshot.localIp,
-                        locationInfo = snapshot.locationInfo,
-                        deviceModel = snapshot.deviceModel,
-                        osVersion = snapshot.osVersion,
-                        networkType = snapshot.networkType,
+                        androidId = snapshot.androidId.ifBlank { "unknown" },
+                        installUuid = snapshot.installUuid.ifBlank { snapshot.userId.ifBlank { "unknown" } },
+                        publicIp = snapshot.publicIp.ifBlank { "0.0.0.0" },
+                        localIp = snapshot.localIp.ifBlank { "0.0.0.0" },
+                        locationInfo = snapshot.locationInfo.ifBlank { "unknown" },
+                        deviceModel = snapshot.deviceModel.ifBlank { "Android" },
+                        osVersion = snapshot.osVersion.ifBlank { "Android" },
+                        networkType = snapshot.networkType.ifBlank { "unknown" },
                         savedContactsCount = totalContacts,
                         currentlySavedCount = totalContacts,
                         deletedContactsCount = freeState.deletedContacts,
@@ -1816,7 +1817,8 @@ class SubscriptionRepository(
                         connectBody.planType.equals("SUBSCRIBED", ignoreCase = true) ||
                         serverStatus in setOf("active", "subscribed")
 
-                    if (recoveredCode.isNotBlank() && sameOrUnboundUser && !isTerminatedStatus && looksSubscribed) {
+                    val isTempDeviceRow = isTempUnactivatedDeviceRow(recoveredCode, connectBody)
+                    if (recoveredCode.isNotBlank() && !isTempDeviceRow && sameOrUnboundUser && !isTerminatedStatus && looksSubscribed) {
                         val serverIdentity = connectBody.resolveServerAccountIdentity()
                         val serverAcctId = serverIdentity?.accountId ?: connectBody.resolvedAccountId()
                         val serverAcctType = serverIdentity?.accountType ?: connectBody.accountType?.trim()?.takeIf {
@@ -2063,9 +2065,13 @@ class SubscriptionRepository(
                     connectBody.planType.equals("SUBSCRIBED", ignoreCase = true) ||
                     connectStatus in setOf("active", "subscribed")
                 )
+            val connectIsTempDeviceRow = isTempUnactivatedDeviceRow(connectCode, connectBody)
+            val currentIsRealCode = !activeCodeKey.startsWith("DEV-", ignoreCase = true)
             val connectSwitchedCode = connectSucceeded && connectBody != null &&
                 connectCode.isNotBlank() &&
                 !connectCode.equals(activeCodeKey, ignoreCase = true) &&
+                !(currentIsRealCode && connectCode.startsWith("DEV-", ignoreCase = true)) &&
+                !connectIsTempDeviceRow &&
                 (connectServerBoundUid == null || connectServerBoundUid == snapshot.userId) &&
                 !connectIsTerminated &&
                 connectLooksSubscribed &&
@@ -2097,12 +2103,12 @@ class SubscriptionRepository(
                     apiKey = apiKeyHeader,
                     request = SubscriptionVerifyRequest(
                         code = targetCodeKey,
-                        userId = snapshot.userId,
+                        userId = snapshot.userId.ifBlank { "unknown" },
                         deviceId = deviceId,
-                        androidId = snapshot.androidId,
-                        publicIp = snapshot.publicIp,
-                        localIp = snapshot.localIp,
-                        deviceModel = snapshot.deviceModel,
+                        androidId = snapshot.androidId.ifBlank { "unknown" },
+                        publicIp = snapshot.publicIp.ifBlank { "0.0.0.0" },
+                        localIp = snapshot.localIp.ifBlank { "0.0.0.0" },
+                        deviceModel = snapshot.deviceModel.ifBlank { "Android" },
                         savedContactsCount = totalContacts,
                         usedQuotaCount = targetUsedQuota,
                         deletedContactsCount = subDeletedCount,
@@ -2501,15 +2507,16 @@ class SubscriptionRepository(
             profile = existingProfile,
             codeEntity = existingEntity
         )
-        val preGeneratedSecret = if (existingHash.isNullOrBlank()) {
+        // Temporarily do not force generating a recovery secret when phone/account binding is disabled
+        val preGeneratedSecret = if (requireAccountBinding && existingHash.isNullOrBlank()) {
             SubscriptionConstants.generateRecoverySecret()
         } else {
             null
         }
-        val preparedRecoveryHash = if (preGeneratedSecret != null) {
+        val preparedRecoveryHash: String? = if (preGeneratedSecret != null) {
             SubscriptionConstants.hashRecoverySecret(preGeneratedSecret)
         } else {
-            existingHash!!
+            existingHash
         }
         val preparedAccountId = normalizedAccount?.accountId
             ?: existingProfile?.accountId?.takeIf {
@@ -2538,16 +2545,16 @@ class SubscriptionRepository(
                 apiKey = apiKeyHeader,
                 request = SubscriptionActivateRequest(
                     code = code,
-                    userId = snapshot.userId,
+                    userId = snapshot.userId.ifBlank { "unknown" },
                     deviceId = UserIdentityManager.getImmutableDeviceId(snapshot),
-                    androidId = snapshot.androidId,
-                    installUuid = snapshot.installUuid,
-                    publicIp = snapshot.publicIp,
-                    localIp = snapshot.localIp,
-                    locationInfo = snapshot.locationInfo,
-                    deviceModel = snapshot.deviceModel,
-                    osVersion = snapshot.osVersion,
-                    networkType = snapshot.networkType,
+                    androidId = snapshot.androidId.ifBlank { "unknown" },
+                    installUuid = snapshot.installUuid.ifBlank { snapshot.userId },
+                    publicIp = snapshot.publicIp.ifBlank { "0.0.0.0" },
+                    localIp = snapshot.localIp.ifBlank { "0.0.0.0" },
+                    locationInfo = snapshot.locationInfo.ifBlank { "unknown" },
+                    deviceModel = snapshot.deviceModel.ifBlank { "Android" },
+                    osVersion = snapshot.osVersion.ifBlank { "Android" },
+                    networkType = snapshot.networkType.ifBlank { "unknown" },
                     savedContactsCount = totalContacts,
                     elapsedMinutes = timing.elapsedMinutes,
                     elapsedSeconds = timing.elapsedSeconds,
@@ -2895,16 +2902,16 @@ class SubscriptionRepository(
                         authorization = authHeader,
                         apiKey = apiKeyHeader,
                         request = SubscriptionConnectRequest(
-                            userId = snapshot.userId,
+                            userId = snapshot.userId.ifBlank { "unknown" },
                             deviceId = UserIdentityManager.getImmutableDeviceId(snapshot),
-                            androidId = snapshot.androidId,
-                            installUuid = snapshot.installUuid,
-                            publicIp = snapshot.publicIp,
-                            localIp = snapshot.localIp,
-                            locationInfo = snapshot.locationInfo,
-                            deviceModel = snapshot.deviceModel,
-                            osVersion = snapshot.osVersion,
-                            networkType = snapshot.networkType,
+                            androidId = snapshot.androidId.ifBlank { "unknown" },
+                            installUuid = snapshot.installUuid.ifBlank { snapshot.userId.ifBlank { "unknown" } },
+                            publicIp = snapshot.publicIp.ifBlank { "0.0.0.0" },
+                            localIp = snapshot.localIp.ifBlank { "0.0.0.0" },
+                            locationInfo = snapshot.locationInfo.ifBlank { "unknown" },
+                            deviceModel = snapshot.deviceModel.ifBlank { "Android" },
+                            osVersion = snapshot.osVersion.ifBlank { "Android" },
+                            networkType = snapshot.networkType.ifBlank { "unknown" },
                             savedContactsCount = totalContacts,
                             currentlySavedCount = totalContacts,
                             deletedContactsCount = syncedFreeState.deletedContacts,
@@ -2951,6 +2958,23 @@ class SubscriptionRepository(
                     if (syncConfirmed) {
                         gamalprojects.autosavecontactscrm.akramalahmadi.managers.AppPreferences
                             .setLastSubscriptionPlanRefreshAt(context, now)
+                    }
+
+                    // Best-effort call to new backend endpoint POST /api/mobile/subscriptions/{code}/use
+                    try {
+                        api.logCodeUsage(
+                            authorization = authHeader,
+                            apiKey = apiKeyHeader,
+                            code = info.code,
+                            request = gamalprojects.autosavecontactscrm.akramalahmadi.network.UsageLogRequest(
+                                userId = snapshot.userId,
+                                deviceId = UserIdentityManager.getImmutableDeviceId(snapshot),
+                                ip = snapshot.publicIp.takeIf { it.isNotBlank() }
+                            )
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
                     }
 
                     val msg = body.message.ifBlank {
@@ -4866,6 +4890,44 @@ class SubscriptionRepository(
         return null
     }
 
+    private fun isTempUnactivatedDeviceRow(code: String, body: SubscriptionApiResponse?): Boolean {
+        if (body == null) return false
+        val cleanCode = code.trim().uppercase()
+        if (!cleanCode.startsWith("DEV-")) return false
+        if (body.isLifetime) return false
+        if (normalizeEpochMillis(body.resolvedExpiresAt()) != null) return false
+        if (body.resolvedDurationMinutes() > 0L || body.resolvedDurationDays() > 0 || extractMonthsFromBody(body) > 0) return false
+        val statusNorm = body.status.trim().lowercase()
+        if (statusNorm in setOf("active", "subscribed")) return false
+        val planLabelNorm = body.resolvedPlanLabel().trim().lowercase()
+        val hasPaidLabel = planLabelNorm.isNotBlank() &&
+            planLabelNorm !in setOf("free", "مجاني", "تجريبي", "جهاز جديد", "غير مشترك")
+        return !hasPaidLabel
+    }
+
+    private fun SubscriptionApiResponse.isEffectivelyLifetime(
+        resolvedExpiresAt: Long? = null,
+        codeOverride: String = ""
+    ): Boolean {
+        if (isLifetime) return true
+        val labelNorm = resolvedPlanLabel().trim().lowercase()
+        val typeNorm = "${planType.orEmpty()} ${plan.orEmpty()} ${tier.orEmpty()}".trim().lowercase()
+        if (labelNorm.contains("مدى الحياة") || labelNorm.contains("دائم") ||
+            labelNorm.contains("lifetime") || labelNorm.contains("forever") ||
+            typeNorm.contains("lifetime")
+        ) {
+            return true
+        }
+        val cleanCode = codeOverride.ifBlank { resolvedCode() }.trim().uppercase()
+        val statusNorm = status.trim().lowercase()
+        val isTerminated = statusNorm in setOf("expired", "revoked", "suspended", "rejected", "cancelled", "canceled", "invalid", "inactive")
+        // If backend explicitly confirmed valid + active + subscribed for a real (non-DEV-) code with no expiry date, treat as active lifetime instead of rejecting
+        return resolvedExpiresAt == null &&
+            !isTerminated &&
+            !cleanCode.startsWith("DEV-") &&
+            (valid && isActive && isSubscribed)
+    }
+
     private fun validateApiStatusFlags(
         body: SubscriptionApiResponse?,
         localUsed: Int,
@@ -4884,13 +4946,22 @@ class SubscriptionRepository(
         if (currentUserId != null && serverBoundUserId != null && serverBoundUserId != currentUserId) {
             return MSG_CODE_BOUND_OTHER_DEVICE
         }
-        if (!body.isSubscribed) {
+        val statusNorm = body.status.trim().lowercase()
+        val explicitlyTerminated = statusNorm in setOf("expired", "revoked", "suspended", "rejected", "cancelled", "canceled", "invalid", "inactive")
+        val statusSignalsActive = statusNorm in setOf("active", "subscribed")
+        if (explicitlyTerminated) {
+            return body.message.ifBlank { "كود الاشتراك غير صحيح أو منتهي الصلاحية." }
+        }
+        val effectiveSubscribed = body.isSubscribed || statusSignalsActive || body.planType.equals("SUBSCRIBED", ignoreCase = true)
+        val effectiveActive = body.isActive || statusSignalsActive
+        val effectiveValid = body.valid || (effectiveActive && effectiveSubscribed)
+        if (!effectiveSubscribed) {
             return body.message.ifBlank { "لم يتم الاشتراك بعد أو الكود قيد المراجعة. يرجى التواصل مع الإدارة على $ADMIN_PHONE_DISPLAY" }
         }
-        if (!body.isActive) {
+        if (!effectiveActive) {
             return body.message.ifBlank { "الاشتراك قيد المراجعة أو غير مفعل حالياً لدى الإدارة. يرجى التواصل مع $ADMIN_PHONE_DISPLAY" }
         }
-        if (!body.valid) {
+        if (!effectiveValid) {
             return body.message.ifBlank { "كود الاشتراك غير صحيح أو منتهي الصلاحية." }
         }
         val now = timeProvider.wallClock()
@@ -4909,12 +4980,17 @@ class SubscriptionRepository(
             isAuthoritativeServerSpan = serverActivatedAt != null && serverExpiresAt != null
         )
         val resolvedExpiresAt = resolveExpiresAt(body, activatedAt, tier, existingExpiresAt)
-            ?: return body.message.ifBlank {
-                "تعذر تحديد مدة صلاحية الكود من الخادم. يرجى مراجعة إعدادات الباقة في لوحة التحكم أو التواصل مع الإدارة على $ADMIN_PHONE_DISPLAY"
+        val effectiveLifetime = body.isEffectivelyLifetime(resolvedExpiresAt)
+        if (!effectiveLifetime) {
+            if (resolvedExpiresAt == null) {
+                return body.message.ifBlank {
+                    "تعذر تحديد مدة صلاحية الكود من الخادم. يرجى مراجعة إعدادات الباقة في لوحة التحكم أو التواصل مع الإدارة على $ADMIN_PHONE_DISPLAY"
+                }
             }
-        if (now >= resolvedExpiresAt) {
-            return body.message.ifBlank {
-                "انتهت مدة كود الاشتراك الخاص بك. يرجى إدخال كود جديد أو التواصل مع الإدارة على $ADMIN_PHONE_DISPLAY"
+            if (now >= resolvedExpiresAt) {
+                return body.message.ifBlank {
+                    "انتهت مدة كود الاشتراك الخاص بك. يرجى إدخال كود جديد أو التواصل مع الإدارة على $ADMIN_PHONE_DISPLAY"
+                }
             }
         }
         val effectiveUsed = maxOf(localUsed, body.usedContacts)
@@ -5563,14 +5639,19 @@ class SubscriptionRepository(
             SecureRecoveryStore.saveRecoveryHash(context, snapshot.userId, resolvedAccountId, resolvedHash)
         }
 
+        val effectivePersistedLifetime = body.isEffectivelyLifetime(expiresAt, resolvedCode)
+        val statusSignalsActive = body.status.trim().lowercase() in setOf("active", "subscribed")
+        val effectivePersistedSubscribed = body.isSubscribed || statusSignalsActive || body.planType.equals("SUBSCRIBED", ignoreCase = true)
+        val effectivePersistedActive = body.isActive || statusSignalsActive
+
         codeDao.upsertCode(
             SubscriptionCodeEntity(
                 code = resolvedCode,
                 label = label,
                 durationMinutes = resolvedMinutes,
-                isLifetime = false,
-                isSubscribed = body.isSubscribed,
-                isActive = body.isActive,
+                isLifetime = effectivePersistedLifetime,
+                isSubscribed = effectivePersistedSubscribed,
+                isActive = effectivePersistedActive,
                 isTrial = body.isTrial,
                 maxContacts = normalizedMax,
                 usedContacts = effectiveUsed,
@@ -5662,9 +5743,9 @@ class SubscriptionRepository(
             code = resolvedCode,
             label = label,
             planTier = resolvedTier,
-            isLifetime = false,
-            isSubscribed = body.isSubscribed,
-            isActive = body.isActive,
+            isLifetime = effectivePersistedLifetime,
+            isSubscribed = effectivePersistedSubscribed,
+            isActive = effectivePersistedActive,
             isTrial = body.isTrial,
             maxContacts = normalizedMax,
             usedContacts = effectiveUsed,
@@ -5835,7 +5916,7 @@ class SubscriptionRepository(
             code = code,
             label = displayLabel,
             planTier = tier,
-            isLifetime = false,
+            isLifetime = isLifetime,
             isSubscribed = isSubscribed,
             isActive = isActive,
             isTrial = isTrial,

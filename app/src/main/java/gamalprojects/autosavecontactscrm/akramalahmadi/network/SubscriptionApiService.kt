@@ -17,6 +17,7 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.Path
 import java.lang.reflect.Type
 import java.net.URI
 import java.net.URLDecoder
@@ -1799,6 +1800,20 @@ data class ConfirmRecoverIdentityResponse(
     ).firstNotNullOfOrNull { it?.trim()?.takeIf { s -> s.isNotBlank() } }
 }
 
+@JsonClass(generateAdapter = true)
+data class UsageLogRequest(
+    @Json(name = "user_id") val userId: String,
+    @Json(name = "device_id") val deviceId: String = "",
+    @Json(name = "ip") val ip: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class UsageLogResponse(
+    @Json(name = "ok") val ok: Boolean = false,
+    @Json(name = "is_duplicate") val isDuplicate: Boolean = false,
+    @Json(name = "message") val message: String = ""
+)
+
 interface SubscriptionApiService {
 
     @POST("api/subscription/connect")
@@ -1856,6 +1871,14 @@ interface SubscriptionApiService {
         @Header("X-API-Key") apiKey: String?,
         @Body request: ConfirmRecoverIdentityRequest
     ): Response<ConfirmRecoverIdentityResponse>
+
+    @POST("api/mobile/subscriptions/{code}/use")
+    suspend fun logCodeUsage(
+        @Header("Authorization") authorization: String?,
+        @Header("X-API-Key") apiKey: String?,
+        @Path("code") code: String,
+        @Body request: UsageLogRequest
+    ): Response<UsageLogResponse>
 
     companion object {
         @Volatile

@@ -243,6 +243,8 @@ fun AutoSaveCrmApp(
                     }
                 }
 
+                // Temporarily disabled per user request: do not prompt for phone number / email / recovery secret
+                /*
                 if (pendingRecoverySecret != null) {
                     RecoverySecretOneTimeDialog(
                         secret = pendingRecoverySecret.orEmpty(),
@@ -334,6 +336,7 @@ fun AutoSaveCrmApp(
                         }
                     )
                 }
+                */
 
                 if (showBulkImportDialog &&
                     hasAppAccess &&
@@ -2248,30 +2251,16 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
 
     val permGranted by viewModel.permissionsGranted.collectAsStateWithLifecycle()
     val notifGranted by viewModel.notificationAccessGranted.collectAsStateWithLifecycle()
-    val callScreeningGranted by viewModel.callScreeningGranted.collectAsStateWithLifecycle()
+    val accessibilityGranted by viewModel.accessibilityGranted.collectAsStateWithLifecycle()
 
     val waInstalled by viewModel.whatsAppInstalled.collectAsStateWithLifecycle()
     val w4bInstalled by viewModel.whatsAppBusinessInstalled.collectAsStateWithLifecycle()
     val waNotifEnabled by viewModel.whatsAppNotifEnabled.collectAsStateWithLifecycle()
     val w4bNotifEnabled by viewModel.whatsAppBusinessNotifEnabled.collectAsStateWithLifecycle()
-    val callNotifEnabled by viewModel.callNotifEnabled.collectAsStateWithLifecycle()
-    val smsNotifEnabled by viewModel.smsNotifEnabled.collectAsStateWithLifecycle()
-    val accessibilityGranted by viewModel.accessibilityGranted.collectAsStateWithLifecycle()
-    val scrollCaptureEnabled by viewModel.scrollCaptureEnabled.collectAsStateWithLifecycle()
-    val waAccessEnabled by viewModel.whatsAppAccessEnabled.collectAsStateWithLifecycle()
-    val w4bAccessEnabled by viewModel.whatsAppBusinessAccessEnabled.collectAsStateWithLifecycle()
-    var showAccessibilityDisclosure by remember { mutableStateOf(false) }
 
     // Setup permission launcher
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { _ ->
-        viewModel.checkAllPermissionStates()
-    }
-
-    // Safe Call Screening role launcher (Android 10+)
-    val callScreeningLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
     ) { _ ->
         viewModel.checkAllPermissionStates()
     }
@@ -2284,7 +2273,7 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Explanatory card
         item {
@@ -2294,15 +2283,15 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = tr("صلاحيات الوصول والتشغيل المتكاملة", "Integrated Access & Permissions"),
+                        text = tr("صلاحيات الوصول والتشغيل", "Access & Permissions"),
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = tr(
-                            "تحكم في صلاحيات النظام الآمنة وخصص رصد الإشعارات لكل من واتساب وواتساب الأعمال بشكل مستقل تماماً.",
-                            "Manage safe Android permissions and customize notification monitoring independently for WhatsApp and WhatsApp Business."
+                            "فعّل الصلاحيات الأساسية التالية ليعمل التطبيق على حفظ أرقام العملاء تلقائياً من واتساب وواتساب الأعمال.",
+                            "Enable the essential permissions below so the app automatically saves new numbers from WhatsApp and WhatsApp Business."
                         ),
                         fontSize = 11.sp,
                         color = Color.Gray,
@@ -2312,13 +2301,13 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
             }
         }
 
-        // 1. Safe Android runtime permissions (Contacts + Notifications)
+        // 1. Contacts & Notifications runtime permissions
         item {
             PermissionControlCard(
                 title = tr("صلاحيات جهات الاتصال والإشعارات", "Contacts & Notifications Permissions"),
                 description = tr(
-                    "يتطلب قراءة وكتابة جهات الاتصال للتحقق وحفظ الأرقام الجديدة، وإظهار إشعار الخدمة المستمرة.",
-                    "Required to verify existing contacts, save unknown numbers, and display the foreground service notification."
+                    "مطلوبة للتحقق من جهات الاتصال وحفظ الأرقام الجديدة وإظهار إشعار الخدمة.",
+                    "Required to verify existing contacts, save new numbers, and show the service notification."
                 ),
                 isGranted = permGranted,
                 onClick = {
@@ -2327,95 +2316,48 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
             )
         }
 
-        // 2. Notification listener system bridge
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PermissionControlCard(
-                    title = tr("صلاحية رصد الإشعارات (Notification Access)", "Notification Listener Access"),
-                    description = tr(
-                        "تسمح للتطبيق بقراءة إشعارات واتساب، المكالمات الفائتة، والرسائل النصية لحفظ الأرقام الجديدة بدون أي أذونات خطيرة.",
-                        "Allows safe notification capture governed by the independent per-app controls below."
-                    ),
-                    isGranted = notifGranted,
-                    onClick = {
-                        PermissionManager.openNotificationListenerSettings(context)
-                    }
-                )
-                if (notifGranted) {
-                    OutlinedButton(
-                        onClick = {
-                            val ok = viewModel.rebindNotificationListener()
-                            Toast.makeText(
-                                context,
-                                if (ok) "تم إرسال طلب إعادة تنشيط رصد الإشعارات" else "تعذر إعادة التنشيط حالياً",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("btn_rebind_notification_listener")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "إعادة تنشيط خدمة رصد الإشعارات",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp
-                        )
-                    }
-                }
-            }
-        }
-
-        // 3. Safe Call Screening role (replaces READ_CALL_LOG / READ_PHONE_STATE)
+        // 2. Notification Listener Access
         item {
             PermissionControlCard(
-                title = tr("خدمة فرز المكالمات الآمنة (Call Screening)", "Safe Call Screening Role"),
+                title = tr("صلاحية رصد الإشعارات (Notification Access)", "Notification Listener Access"),
                 description = tr(
-                    "البديل الرسمي الآمن لالتقاط أرقام المكالمات الواردة بدون الحاجة لأذونات سجل المكالمات أو حالة الهاتف.",
-                    "Official safe Android alternative for detecting incoming numbers without Call Log or Phone State permissions."
+                    "تسمح بالتقاط أرقام العملاء غير المحفوظة من إشعارات واتساب والرسائل والمكالمات تلقائياً.",
+                    "Allows automatically capturing unsaved client numbers from WhatsApp, SMS, and call notifications."
                 ),
-                isGranted = callScreeningGranted,
+                isGranted = notifGranted,
                 onClick = {
-                    val roleIntent = PermissionManager.createCallScreeningRoleIntent(context)
-                    if (roleIntent != null) {
-                        try {
-                            callScreeningLauncher.launch(roleIntent)
-                        } catch (_: Exception) {
-                            PermissionManager.openDefaultAppsSettings(context)
-                        }
-                    } else {
-                        PermissionManager.openDefaultAppsSettings(context)
-                    }
+                    PermissionManager.openNotificationListenerSettings(context)
+                }
+            )
+        }
+
+        // 3. Direct Accessibility Service card (Scroll Capture stays automatically enabled in background)
+        item {
+            PermissionControlCard(
+                title = tr("صلاحية إمكانية الوصول (Accessibility)", "Accessibility Service"),
+                description = tr(
+                    "مطلوبة لالتقاط وحفظ الأرقام تلقائياً من شاشة واتساب وواتساب الأعمال أثناء التصفح والتمرير.",
+                    "Required to automatically capture and save unsaved numbers inside WhatsApp and WhatsApp Business while scrolling."
+                ),
+                isGranted = accessibilityGranted,
+                onClick = {
+                    WhatsAppMonitoringConfig.setScrollCaptureEnabled(context, true)
+                    WhatsAppMonitoringConfig.setWhatsAppAccessibilityMonitoringEnabled(context, true)
+                    WhatsAppMonitoringConfig.setWhatsAppBusinessAccessibilityMonitoringEnabled(context, true)
+                    PermissionManager.openAccessibilitySettings(context)
                 }
             )
         }
 
         // Section Header: Per-app independent WhatsApp & WhatsApp Business separation
         item {
-            Column(modifier = Modifier.padding(top = 4.dp)) {
-                Text(
-                    text = tr("التخصيص المستقل لتطبيقات واتساب", "Independent WhatsApp App Controls"),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = tr(
-                        "يعمل كل تطبيق بمعزل كامل عن الآخر في رصد الإشعارات والسجلات.",
-                        "Each app runs completely isolated from the other in notification monitoring and logs."
-                    ),
-                    fontSize = 11.sp,
-                    color = Color.Gray
-                )
-            }
+            Text(
+                text = tr("التحكم في تطبيقات واتساب", "WhatsApp Apps Control"),
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
 
         // Independent WhatsApp (com.whatsapp) card
@@ -2483,342 +2425,6 @@ fun PermissionsScreen(viewModel: CrmViewModel) {
                 appSettingsButtonTestTag = "btn_whatsapp_business_app_notif_settings"
             )
         }
-
-        // Additional safe channels via NotificationListener (Calls & SMS)
-        item {
-            Column(modifier = Modifier.padding(top = 4.dp)) {
-                Text(
-                    text = "قنوات الرصد الإضافية الآمنة (بدون أذونات خطيرة)",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "تعمل عبر صلاحية الإشعارات بأمان تام لالتقاط المكالمات الفائتة والرسائل النصية (SMS).",
-                    fontSize = 11.sp,
-                    color = Color.Gray
-                )
-            }
-        }
-
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "إشعارات المكالمات والمكالمات الفائتة",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                            Text(
-                                text = "يلتقط الأرقام غير المحفوظة من إشعارات تطبيق الهاتف تلقائياً.",
-                                fontSize = 11.sp,
-                                color = Color.Gray
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = callNotifEnabled,
-                            onCheckedChange = { viewModel.toggleCallNotificationMonitoring() },
-                            modifier = Modifier.testTag("switch_call_notif")
-                        )
-                    }
-                    Divider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "إشعارات الرسائل النصية (SMS)",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                            Text(
-                                text = "يلتقط الأرقام غير المحفوظة من إشعارات تطبيق الرسائل النصية تلقائياً.",
-                                fontSize = 11.sp,
-                                color = Color.Gray
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = smsNotifEnabled,
-                            onCheckedChange = { viewModel.toggleSmsNotificationMonitoring() },
-                            modifier = Modifier.testTag("switch_sms_notif")
-                        )
-                    }
-                }
-            }
-        }
-
-        // Scroll-capture Accessibility Service section (optional, strictly scoped to WhatsApp & WhatsApp Business)
-        item {
-            Column(modifier = Modifier.padding(top = 4.dp)) {
-                Text(
-                    text = "الحفظ أثناء التمرير داخل واتساب (اختياري)",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "يلتقط أرقام العملاء غير المحفوظة أثناء تمرير قوائم المحادثات أو أعضاء المجموعات داخل واتساب وواتساب الأعمال فقط.",
-                    fontSize = 11.sp,
-                    color = Color.Gray
-                )
-            }
-        }
-
-        item {
-            val isScrollActive = accessibilityGranted && scrollCaptureEnabled
-            val statusColor = when {
-                isScrollActive -> Color(0xFF10B981)
-                accessibilityGranted && !scrollCaptureEnabled -> Color(0xFF64748B)
-                else -> Color(0xFFF59E0B)
-            }
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("scroll_capture_card")
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "خدمة الحفظ أثناء التمرير",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                            Text(
-                                text = when {
-                                    isScrollActive -> "مفعّلة وتعمل داخل واتساب وواتساب الأعمال فقط"
-                                    accessibilityGranted && !scrollCaptureEnabled -> "الصلاحية مفعّلة — التمرير متوقف مؤقتاً"
-                                    else -> "غير مفعّلة من إعدادات إمكانية الوصول بالنظام"
-                                },
-                                fontSize = 11.sp,
-                                color = statusColor,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = scrollCaptureEnabled,
-                            onCheckedChange = { viewModel.toggleScrollCaptureMaster() },
-                            modifier = Modifier.testTag("switch_scroll_capture_master")
-                        )
-                    }
-
-                    Divider()
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "التمرير في واتساب (WhatsApp)",
-                            fontSize = 13.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Switch(
-                            checked = waAccessEnabled,
-                            onCheckedChange = { viewModel.toggleWhatsAppAccessMonitoring() },
-                            enabled = scrollCaptureEnabled,
-                            modifier = Modifier.testTag("switch_whatsapp_access")
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "التمرير في واتساب الأعمال (Business)",
-                            fontSize = 13.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Switch(
-                            checked = w4bAccessEnabled,
-                            onCheckedChange = { viewModel.toggleWhatsAppBusinessAccessMonitoring() },
-                            enabled = scrollCaptureEnabled,
-                            modifier = Modifier.testTag("switch_whatsapp_business_access")
-                        )
-                    }
-
-                    Button(
-                        onClick = { showAccessibilityDisclosure = true },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("btn_enable_accessibility_scroll")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.SettingsAccessibility,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (accessibilityGranted) {
-                                "إدارة صلاحية إمكانية الوصول"
-                            } else {
-                                "تفعيل الحفظ أثناء التمرير"
-                            },
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("bulk_capture_card")
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "الالتقاط السريع للجملة (إضافة مساعدة)",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                            Text(
-                                text = "لصق نص، مشاركة مباشرة، أو استيراد ملف دردشة واتساب",
-                                fontSize = 11.sp,
-                                color = Color(0xFF10B981),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Default.GroupAdd,
-                            contentDescription = null,
-                            tint = Color(0xFF10B981)
-                        )
-                    }
-
-                    Text(
-                        text = "• الصق أي رسالة أو قائمة أرقام من واتساب لاستخراج وحفظ جميع الأرقام الجديدة دفعة واحدة.\n• شارك رسالة أو تصدير محادثة من واتساب مباشرةً إلى التطبيق.\n• استورد ملفات الدردشة (.txt / .zip / .vcf / .csv) دون أي صلاحيات تخزين.",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                        lineHeight = 18.sp
-                    )
-
-                    Button(
-                        onClick = { viewModel.openBulkImportDialog() },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("btn_open_bulk_capture")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ContentPaste,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "فتح أداة الالتقاط السريع",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    if (showAccessibilityDisclosure) {
-        AlertDialog(
-            onDismissRequest = { showAccessibilityDisclosure = false },
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.SettingsAccessibility,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            title = {
-                Text(
-                    text = "تفعيل الحفظ أثناء التمرير",
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "• تعمل هذه الخدمة حصراً داخل واتساب وواتساب الأعمال فقط لالتقاط وحفظ أرقام الهواتف غير المحفوظة الظاهرة على الشاشة أثناء التمرير.",
-                        fontSize = 13.sp
-                    )
-                    Text(
-                        text = "• لا تصل الخدمة إلى أي تطبيقات أخرى أو كلمات مرور، ولا تقوم بأي نقرات أو إيماءات نيابةً عنك.",
-                        fontSize = 13.sp
-                    )
-                    Text(
-                        text = "• تنبيه مهم: على أندرويد 13 فأحدث قد يظهر خيار الإعدادات مقيداً؛ افتح (معلومات التطبيق ← القائمة ⋮ ← السماح بالإعدادات المقيدة) ثم عد لتفعيل «الحفظ أثناء التمرير (الأحمدي)».",
-                        fontSize = 12.sp,
-                        color = Color(0xFFF59E0B)
-                    )
-                    Text(
-                        text = "• كما قد يظهر تحذير من Play Protect عند التثبيت من خارج متجر Google Play.",
-                        fontSize = 12.sp,
-                        color = Color.Gray
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showAccessibilityDisclosure = false
-                        PermissionManager.openAccessibilitySettings(context)
-                    },
-                    modifier = Modifier.testTag("btn_confirm_open_accessibility")
-                ) {
-                    Text("موافق وفتح الإعدادات")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showAccessibilityDisclosure = false },
-                    modifier = Modifier.testTag("btn_cancel_accessibility_disclosure")
-                ) {
-                    Text("إلغاء")
-                }
-            }
-        )
     }
 }
 
@@ -3044,7 +2650,7 @@ fun PermissionControlCard(
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp)
+                    .heightIn(min = 48.dp)
             ) {
                 Icon(
                     imageVector = if (isGranted) Icons.Default.Check else Icons.Default.Settings,
@@ -3513,6 +3119,8 @@ fun SettingsScreen(
                 }
             }
 
+            // Temporarily disabled per user request: phone/email recovery contact card hidden in Settings
+            /*
             // Account Security Contact (Email or Mobile + Country Code): editable if not saved yet, read-only once saved
             item {
                 AccountRecoveryContactSettingsCard(
@@ -3569,6 +3177,7 @@ fun SettingsScreen(
                     startupPromptDeferredOffline = startupAccountPromptDeferredForSession
                 )
             }
+            */
 
             // Subscription Details & Account Recovery Quick Access Card
             item {
