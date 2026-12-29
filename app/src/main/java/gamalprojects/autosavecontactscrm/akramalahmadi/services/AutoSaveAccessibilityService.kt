@@ -97,7 +97,7 @@ class AutoSaveAccessibilityService : AccessibilityService() {
             null
         } ?: return
 
-        val capturedTexts = ArrayList<String>(MAX_CAPTURED_STRINGS)
+        val capturedTexts = ArrayList<CapturedNodeText>(MAX_CAPTURED_STRINGS)
         val visitedCount = IntArray(1)
         try {
             collectNodeTexts(root, 0, visitedCount, capturedTexts)
@@ -109,7 +109,7 @@ class AutoSaveAccessibilityService : AccessibilityService() {
 
         if (capturedTexts.isEmpty()) return
 
-        val candidates = extractPhoneCandidates(capturedTexts)
+        val candidates = extractPhoneCandidatesFromNodes(capturedTexts)
         if (candidates.isEmpty()) return
 
         val nowWall = System.currentTimeMillis()
@@ -141,7 +141,7 @@ class AutoSaveAccessibilityService : AccessibilityService() {
         node: AccessibilityNodeInfo,
         depth: Int,
         visitedCount: IntArray,
-        outTexts: MutableList<String>
+        outTexts: MutableList<CapturedNodeText>
     ) {
         if (depth > MAX_DEPTH || visitedCount[0] >= MAX_NODES || outTexts.size >= MAX_CAPTURED_STRINGS) {
             return
@@ -151,11 +151,12 @@ class AutoSaveAccessibilityService : AccessibilityService() {
         try {
             val text = node.text?.toString()?.trim()
             if (!text.isNullOrEmpty() && text.length in 7..160) {
-                outTexts.add(text)
+                outTexts.add(CapturedNodeText(text = text, allowPushName = true))
             }
             val desc = node.contentDescription?.toString()?.trim()
             if (!desc.isNullOrEmpty() && desc.length in 7..160 && desc != text) {
-                outTexts.add(desc)
+                // Screen-reader contentDescription often contains UI labels like "صورة الملف الشخصي لـ +967..."
+                outTexts.add(CapturedNodeText(text = desc, allowPushName = false))
             }
 
             val childCount = node.childCount
@@ -230,16 +231,31 @@ class AutoSaveAccessibilityService : AccessibilityService() {
         var isConnected: Boolean = false
             private set
 
+        internal data class CapturedNodeText(
+            val text: String,
+            val allowPushName: Boolean
+        )
+
+        private val TILDE_PUSH_NAME_REGEX = Regex("""~\s*([^\n:•|()\[\]]{2,40})""")
+
         /**
          * Extracts plausible unsaved phone numbers from raw UI texts collected during scrolling.
          * Rejects dates, timestamps, short numbers, and malformed digit sequences.
          */
         internal fun extractPhoneCandidates(rawTexts: List<String>): List<ExtractedNotificationContact> {
+            return extractPhoneCandidatesFromNodes(
+                rawTexts.map { CapturedNodeText(text = it, allowPushName = true) }
+            )
+        }
+
+        internal fun extractPhoneCandidatesFromNodes(
+            nodes: List<CapturedNodeText>
+        ): List<ExtractedNotificationContact> {
             val seenNorms = HashSet<String>()
             val results = ArrayList<ExtractedNotificationContact>()
 
-            for (raw in rawTexts) {
-                val cleanedText = BIDI_REGEX.replace(raw, "").trim()
+            for (entry in nodes) {
+                val cleanedText = BIDI_REGEX.replace(entry.text, "").trim()
                 if (cleanedText.length < 7) continue
                 if (DATE_LIKE_REGEX.matches(cleanedText) || TIME_LIKE_REGEX.matches(cleanedText)) continue
 
@@ -256,16 +272,14 @@ class AutoSaveAccessibilityService : AccessibilityService() {
                     if (norm.length < 7 || !seenNorms.add(norm)) continue
 
                     val displayPhone = if (token.startsWith("+")) "+$digits" else digits
-                    val remainder = cleanedText
-                        .replaceFirst(match.value, " ")
-                        .replace(Regex("[()\\[\\]~•|,:]+"), " ")
-                        .trim()
-                    val pushName = if (remainder.length in 2..40 &&
-                        remainder.any { it.isLetter() || it.code in 0x0600..0x06FF } &&
-                        !remainder.contains("واتساب") &&
-                        !remainder.contains("whatsapp", ignoreCase = true)
-                    ) {
-                        AppPreferences.sanitizePushName(remainder)
+                    // Only accept push names from visible node.text that explicitly carry WhatsApp's "~ Name" marker;
+                    // never from contentDescription or arbitrary adjacent UI/media words like "صورة" / "فيديو".
+                    val pushName = if (entry.allowPushName) {
+                        val remainder = cleanedText.replaceFirst(match.value, " ").trim()
+                        val tildeMatch = TILDE_PUSH_NAME_REGEX.find(remainder)
+                        tildeMatch?.groupValues?.getOrNull(1)?.let { candidateName ->
+                            AppPreferences.sanitizePushName(candidateName)
+                        }
                     } else {
                         null
                     }

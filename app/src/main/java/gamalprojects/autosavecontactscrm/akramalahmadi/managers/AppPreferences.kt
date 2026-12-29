@@ -69,9 +69,67 @@ object AppPreferences {
     )
 
     private val GENERIC_PUSH_NAME_BLACKLIST = setOf(
-        "whatsapp", "whatsapp business", "واتساب", "واتساب الأعمال",
-        "new message", "رسالة جديدة", "رسائل جديدة", "messages",
-        "you", "أنت", "انت", "me", "unknown", "غير معروف", "group", "مجموعة"
+        "whatsapp", "whatsapp business", "واتساب", "واتساب الأعمال", "واتساب للاعمال", "واتساب أعمال",
+        "new message", "رسالة جديدة", "رسائل جديدة", "messages", "message", "رسالة", "رسائل",
+        "you", "أنت", "انت", "me", "unknown", "غير معروف", "مجهول", "مستخدم", "بدون اسم",
+        "group", "مجموعة", "مجتمع", "community", "channel", "قناة", "broadcast", "رسالة جماعية",
+        // Media & attachment labels (Arabic)
+        "صورة", "صوره", "صور", "الصورة", "ملف صورة", "لقطة", "صورة متحركة",
+        "فيديو", "مقطع فيديو", "الفيديو", "مقطع", "ملف فيديو",
+        "ملصق", "ملصقات", "صورة ملصق",
+        "صوت", "صوتي", "رسالة صوتية", "مقطع صوتي", "تسجيل صوتي", "ملف صوتي", "بصمة", "بصمة صوت",
+        "مستند", "ملف", "وثيقة", "ملف pdf", "pdf",
+        "موقع", "الموقع", "موقع جغرافي", "موقع مباشر",
+        "جهة اتصال", "جهات اتصال", "بطاقة اتصال", "بطاقة",
+        "استطلاع", "استبيان", "تصويت", "حدث", "رابط", "مرفق", "مرفقات", "ألبوم", "البوم",
+        "كتالوج", "الكتالوج", "سلة", "الطلب", "طلب", "متجر", "معرض", "كاميرا",
+        "مشاهدة مرة واحدة", "للعرض مرة واحدة", "حالة", "حالة جديدة",
+        // Status, time & call labels (Arabic)
+        "اليوم", "أمس", "امس", "الآن", "الان", "متصل", "متصل الآن", "غير متصل",
+        "يكتب", "يكتب الآن", "يسجل", "يسجل صوت", "يسجل مقطعاً صوتياً",
+        "مكالمة", "مكالمة فائتة", "مكالمة واردة", "مكالمة صادرة", "مكالمة صوتية", "مكالمة فيديو",
+        "مكالمات فائتة", "مكالمة لم يرد عليها", "مكالمة لم يُرد عليها", "اتصال", "اتصال صوتي",
+        "غير مقروء", "غير مقروءة", "تمت القراءة", "تم الإرسال", "تم التسليم",
+        "رسالة محذوفة", "محذوفة", "تم التعديل", "تعديل", "رد", "إعادة توجيه", "محولة", "مثبتة",
+        "دردشة", "محادثة", "المحادثة", "مؤرشف", "مؤرشفة", "أرشيف", "مكتوم", "محظور",
+        "إشعار", "تنبيه", "بحث", "خيارات", "مزيد", "رجوع", "إغلاق", "إلغاء", "موافق", "حفظ",
+        "حذف", "نسخ", "مشاركة", "إرسال", "تحديد", "فتح", "عرض", "إضافة", "حساب تجاري", "نشاط تجاري",
+        "الأعمال", "تجاري", "تحميل", "جاري التحميل", "انتظار", "قيد الإرسال", "تم", "مفتوح", "مغلق",
+        // Media, status & call labels (English)
+        "photo", "photos", "image", "images", "picture", "pic", "avatar",
+        "profile photo", "profile picture", "video", "videos", "sticker", "stickers", "gif",
+        "audio", "voice", "voice message", "voice note", "document", "doc", "file",
+        "location", "live location", "contact", "contacts", "vcard", "poll", "event", "link",
+        "attachment", "album", "catalog", "catalogue", "cart", "order", "gallery", "camera",
+        "view once", "status", "today", "yesterday", "now", "online", "offline",
+        "typing", "recording", "recording audio", "call", "missed call", "incoming call",
+        "outgoing call", "voice call", "video call", "unread", "read", "sent", "delivered",
+        "deleted", "edited", "reply", "forwarded", "pinned", "chat", "archived", "muted",
+        "blocked", "notification", "search", "options", "more", "back", "close", "cancel",
+        "save", "delete", "copy", "share", "send", "open", "view", "add", "business",
+        "business account", "loading", "sending", "waiting", "pending", "info", "about"
+    )
+
+    private val GENERIC_PUSH_NAME_SUBSTRINGS = listOf(
+        "صورة الملف الشخصي", "الصورة الشخصية", "صوره الملف الشخصي", "صورة شخصية",
+        "profile photo", "profile picture", "profile image",
+        "آخر ظهور", "اخر ظهور", "last seen",
+        "مكالمة فائتة", "مكالمة واردة", "مكالمة صوتية", "مكالمة فيديو", "مكالمة لم يرد",
+        "missed call", "incoming call", "voice call", "video call",
+        "رسالة من", "إشعار من", "message from",
+        "تم حذف هذه الرسالة", "رسالة محذوفة", "this message was deleted",
+        "رسالة صوتية", "مقطع صوتي", "تسجيل صوتي", "voice message", "voice note",
+        "مشاهدة مرة واحدة", "للعرض مرة واحدة", "view once",
+        "غير مقروء", "unread",
+        "حساب تجاري", "نشاط تجاري", "business account",
+        "يكتب...", "يسجل صوت", "typing...", "recording audio",
+        "إعادة توجيه", "forwarded",
+        "أنت تفاعلت", "تفاعل بـ", "reacted "
+    )
+
+    private val GENERIC_PUSH_NAME_MEDIA_PREFIX_REGEX = Regex(
+        """^(صورة|صوره|فيديو|ملصق|مستند|ملف|موقع|رسالة صوتية|تسجيل صوتي|مكالمة|مقطع|photo|image|video|sticker|audio|voice|document|gif|file|location|call)\b""",
+        RegexOption.IGNORE_CASE
     )
 
     private fun prefs(context: Context) =
@@ -133,11 +191,16 @@ object AppPreferences {
             .removePrefix(":")
             .replace(Regex("\\s+"), " ")
             .trim()
-            .trimEnd('-', ':', '•', '(', ')')
+            .trimEnd('-', ':', '•', '(', ')', '،', ',')
             .trim()
 
         if (cleaned.length < 2) return null
-        if (cleaned.lowercase(Locale.ROOT) in GENERIC_PUSH_NAME_BLACKLIST) return null
+        val lowered = cleaned.lowercase(Locale.ROOT)
+        if (lowered in GENERIC_PUSH_NAME_BLACKLIST) return null
+        if (GENERIC_PUSH_NAME_SUBSTRINGS.any { lowered.contains(it) }) return null
+        // Reject exact media/UI prefixes with punctuation or short trailing fragments (e.g., "صورة 1", "صورة لـ")
+        val wordCount = cleaned.split(' ').count { it.isNotBlank() }
+        if (wordCount <= 2 && GENERIC_PUSH_NAME_MEDIA_PREFIX_REGEX.containsMatchIn(cleaned)) return null
         // Reject strings that are just phone numbers or symbols without real letters
         val hasLetters = cleaned.any { it.isLetter() || (it.code in 0x0600..0x06FF) }
         if (!hasLetters) return null
